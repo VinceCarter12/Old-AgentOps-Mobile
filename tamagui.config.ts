@@ -1,0 +1,171 @@
+import { createTamagui, createFont } from '@tamagui/core'
+
+const bodyFont = createFont({
+  family: 'System',
+  size: {
+    1: 11,
+    2: 12,
+    3: 13,
+    4: 14,
+    true: 14, // default
+    5: 16,
+    6: 18,
+    7: 20,
+    8: 22,
+    9: 30,
+    10: 42,
+    11: 52,
+    12: 62,
+    13: 72,
+    14: 92,
+    15: 114,
+    16: 124,
+  },
+  lineHeight: {
+    1: 17,
+    2: 22,
+    3: 25,
+    4: 26,
+    true: 26, // default
+    5: 26,
+    6: 27,
+    7: 29,
+    8: 32,
+    9: 46,
+    10: 55,
+    11: 62,
+    12: 74,
+    13: 90,
+    14: 115,
+    15: 135,
+    16: 160,
+  },
+  weight: {
+    true: '400', // default
+    4: '400',
+    6: '600',
+    7: '700',
+  },
+  letterSpacing: {
+    true: 0, // default
+    4: 0,
+    7: -1,
+    9: -2,
+    10: -3,
+    12: -4,
+    14: -5,
+    15: -6,
+  },
+})
+
+const config = createTamagui({
+  fonts: {
+    body: bodyFont,
+    heading: bodyFont,
+  },
+  themes: {
+    light: {
+      background: '#FFFFFF',
+      backgroundFocus: '#F8FAFC',
+      backgroundHover: '#F1F5F9',
+      backgroundPress: '#E2E8F0',
+      backgroundStrong: '#0F172A',
+      backgroundTransparent: 'rgba(0,0,0,0)',
+      color: '#0F172A',
+      colorFocus: '#1E293B',
+      colorHover: '#334155',
+      colorPress: '#475569',
+      colorTransparent: 'rgba(15,23,42,0)',
+      borderColor: '#E2E8F0',
+      borderColorFocus: '#0F172A',
+      borderColorHover: '#CBD5E1',
+      borderColorPress: '#94A3B8',
+      placeholderColor: '#64748B',
+      primary: '#0F172A',
+      secondary: '#64748B',
+      tertiary: '#94A3B8',
+      success: '#10B981',
+      warning: '#F59E0B',
+      error: '#EF4444',
+      info: '#38BDF8',
+    },
+  },
+  tokens: {
+    color: {
+      white: '#FFFFFF',
+      black: '#000000',
+      navy: '#0F172A',
+      slate: '#64748B',
+      gray: '#94A3B8',
+      blue: '#38BDF8',
+      green: '#10B981',
+      yellow: '#FCD34D',
+      red: '#EF4444',
+      orange: '#F59E0B',
+    },
+    space: {
+      0: 0,
+      1: 4,
+      2: 8,
+      3: 12,
+      4: 16,
+      5: 20,
+      6: 24,
+      7: 28,
+      8: 32,
+      9: 40,
+      10: 48,
+      11: 56,
+      12: 64,
+    },
+    size: {
+      0: 0,
+      1: 4,
+      2: 8,
+      3: 12,
+      4: 16,
+      5: 20,
+      6: 24,
+      7: 28,
+      8: 32,
+      9: 40,
+      10: 48,
+      11: 56,
+      12: 64,
+    },
+    radius: {
+      0: 0,
+      1: 4,
+      2: 8,
+      3: 12,
+      4: 16,
+      5: 20,
+      6: 24,
+      7: 30,
+    },
+    zIndex: {
+      0: 0,
+      1: 100,
+      2: 200,
+      3: 300,
+      4: 400,
+      5: 500,
+    },
+  },
+  media: {
+    xs: { maxWidth: 660 },
+    sm: { maxWidth: 800 },
+    md: { maxWidth: 1020 },
+    lg: { maxWidth: 1280 },
+    xl: { maxWidth: 1420 },
+    xxl: { maxWidth: 1600 },
+  },
+})
+
+export type AppConfig = typeof config
+
+declare module '@tamagui/core' {
+  interface TamaguiCustomConfig extends AppConfig {}
+}
+
+export default config
