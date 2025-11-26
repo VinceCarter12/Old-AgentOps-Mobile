@@ -6,10 +6,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   PlusCircle,
-  ClipboardList,
   Map,
-  CheckCircle2,
-  Home,
+  Bell,
   BarChart3,
   MessageCircle,
   User
@@ -74,8 +72,12 @@ export default function SurveyorDashboardScreen() {
     console.log('Navigate to:', screen);
     if (screen === 'NewSurvey') {
       router.push('/survey/add');
-    } else if (screen === 'Home') {
-      router.push('/(tabs)');
+    } else if (screen === 'Map') {
+      router.push('/map');
+    } else if (screen === 'Announcement') {
+      router.push('/announcement');
+    } else if (screen === 'Account') {
+      router.push('/account');
     }
     // Add other navigation handlers as needed
   };
@@ -144,19 +146,14 @@ export default function SurveyorDashboardScreen() {
                 onPress={() => navigate('NewSurvey')}
               />
               <ActionItem
-                icon={ClipboardList}
-                label="My Tasks"
-                onPress={() => navigate('MyTasks')}
-              />
-              <ActionItem
                 icon={Map}
-                label="Territory Map"
-                onPress={() => navigate('MapView')}
+                label="Map"
+                onPress={() => navigate('Map')}
               />
               <ActionItem
-                icon={CheckCircle2}
-                label="Completed"
-                onPress={() => navigate('CompletedHistory')}
+                icon={Bell}
+                label="Announcement"
+                onPress={() => navigate('Announcement')}
               />
             </XStack>
 
@@ -181,12 +178,6 @@ export default function SurveyorDashboardScreen() {
           elevation={8}
         >
           <XStack justifyContent="space-around" alignItems="center">
-            <TabItem
-              icon={Home}
-              label="Home"
-              isActive={true}
-              onPress={() => navigate('Home')}
-            />
             <TabItem
               icon={BarChart3}
               label="Activity"
