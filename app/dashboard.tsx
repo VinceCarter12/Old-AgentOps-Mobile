@@ -12,7 +12,8 @@ import {
   BarChart3,
   MessageCircle,
   User,
-  Package
+  Package,
+  Clock
 } from '@tamagui/lucide-icons';
 import { supabase } from '../lib/supabase';
 
@@ -133,6 +134,8 @@ export default function SurveyorDashboardScreen() {
       router.push('/account');
     } else if (screen === 'AssignedStores') {
       router.push('/sales');
+    } else if (screen === 'Attendance') {
+      router.push('/attendance');
     }
     // Add other navigation handlers as needed
   };
@@ -209,6 +212,11 @@ export default function SurveyorDashboardScreen() {
 
             {/* Action Grid */}
             <XStack flexWrap="wrap" marginHorizontal="$-2">
+              <ActionItem
+                icon={Clock}
+                label="Attendance"
+                onPress={() => navigate('Attendance')}
+              />
               <ActionItem
                 icon={PlusCircle}
                 label="New Survey"

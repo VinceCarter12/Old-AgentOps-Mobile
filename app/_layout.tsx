@@ -25,6 +25,7 @@ export default function RootLayout() {
           <Stack.Screen name="map" options={{ headerShown: false }} />
           <Stack.Screen name="survey" options={{ headerShown: false }} />
           <Stack.Screen name="sales" options={{ headerShown: false }} />
+          <Stack.Screen name="attendance" options={{ headerShown: false }} />
         </Stack>
       </TamaguiProvider>
     </SafeAreaProvider>

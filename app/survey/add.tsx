@@ -469,13 +469,48 @@ export default function AddSurveyScreen() {
 
         payload.store_photo_url = photoUrl;
 
-        const { error: insertError } = await supabase.from('stores').insert([payload]);
+        // Insert store and get the new store ID
+        const { data: insertedStore, error: insertError } = await supabase
+          .from('stores')
+          .insert([payload])
+          .select('id')
+          .single();
 
         if (insertError) {
           throw insertError;
         }
 
-        Alert.alert('Success', 'Survey submitted successfully!', [
+        // Auto-assign the store to the sales agent who created it
+        if (insertedStore && insertedStore.id) {
+          const { error: assignmentError } = await supabase
+            .from('store_assignments')
+            .insert([{
+              store_id: insertedStore.id,
+              sales_agent_id: session.user.id,
+              assigned_by: session.user.id,
+              status: 'ACTIVE',
+              notes: 'Auto-assigned upon store creation'
+            }]);
+
+          if (assignmentError) {
+            console.error('Auto-assignment error:', assignmentError);
+            // Don't throw - store was created successfully, just log the error
+            Alert.alert(
+              'Store Created',
+              'Store was created successfully, but auto-assignment failed. Please contact admin.',
+              [{ text: 'OK', onPress: () => router.back() }]
+            );
+            return;
+          }
+
+          // Update store status to ACTIVE
+          await supabase
+            .from('stores')
+            .update({ status: 'ACTIVE' })
+            .eq('id', insertedStore.id);
+        }
+
+        Alert.alert('Success', 'Store added and assigned to you successfully!', [
           {
             text: 'OK',
             onPress: () => router.back(),
