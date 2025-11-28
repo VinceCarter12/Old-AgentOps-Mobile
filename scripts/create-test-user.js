@@ -35,28 +35,52 @@ const supabase = createClient(
 // Note: Use real-looking email addresses to pass Supabase validation
 const TEST_USERS = [
   {
+    email: 'admin.test@gmail.com',
+    password: 'Password123!',
+    role: 'admin',
+    full_name: 'Admin User',
+    assigned_territory: 'All Territories',
+    phone_number: '+63 917 111 1111',
+  },
+  {
+    email: 'subadmin.test@gmail.com',
+    password: 'Password123!',
+    role: 'sub_admin',
+    full_name: 'Sub Admin User',
+    assigned_territory: 'Metro Manila',
+    phone_number: '+63 917 222 2222',
+  },
+  {
     email: 'surveyor.test@gmail.com',
     password: 'Password123!',
     role: 'surveyor',
     full_name: 'John Surveyor',
-    assigned_territory: 'Metro Manila',
-    phone_number: '+63 917 123 4567',
+    assigned_territory: 'Quezon City',
+    phone_number: '+63 917 333 3333',
   },
   {
     email: 'sales.test@gmail.com',
     password: 'Password123!',
     role: 'sales',
     full_name: 'Jane Sales',
-    assigned_territory: 'Quezon City',
-    phone_number: '+63 917 234 5678',
+    assigned_territory: 'Makati City',
+    phone_number: '+63 917 444 4444',
   },
   {
-    email: 'admin.test@gmail.com',
+    email: 'delivery.test@gmail.com',
     password: 'Password123!',
-    role: 'admin',
-    full_name: 'Admin User',
-    assigned_territory: 'All Territories',
-    phone_number: '+63 917 345 6789',
+    role: 'delivery',
+    full_name: 'Mark Delivery',
+    assigned_territory: 'Pasig City',
+    phone_number: '+63 917 555 5555',
+  },
+  {
+    email: 'collector.test@gmail.com',
+    password: 'Password123!',
+    role: 'collector',
+    full_name: 'Sarah Collector',
+    assigned_territory: 'Manila City',
+    phone_number: '+63 917 666 6666',
   },
 ];
 
@@ -183,6 +207,7 @@ async function createTestUser(userData) {
 
 async function main() {
   console.log('🚀 Creating test users for AgentOps Mobile App\n');
+  console.log('Creating 6 users (all roles): admin, sub_admin, surveyor, sales, delivery, collector');
   console.log('=' .repeat(50));
 
   if (!supabaseServiceKey) {
@@ -209,15 +234,30 @@ async function main() {
   console.log('\n' + '='.repeat(50));
   console.log('\n✨ Test user creation complete!');
   console.log('\n📱 You can now log in with any of these credentials:');
-  console.log('\nSurveyor Account:');
+  console.log('\n👑 Admin Account:');
+  console.log('  Email: admin.test@gmail.com');
+  console.log('  Password: Password123!');
+  console.log('  Role: admin');
+  console.log('\n👤 Sub Admin Account:');
+  console.log('  Email: subadmin.test@gmail.com');
+  console.log('  Password: Password123!');
+  console.log('  Role: sub_admin');
+  console.log('\n🔍 Surveyor Account:');
   console.log('  Email: surveyor.test@gmail.com');
   console.log('  Password: Password123!');
-  console.log('\nSales Account:');
+  console.log('  Role: surveyor');
+  console.log('\n💼 Sales Account:');
   console.log('  Email: sales.test@gmail.com');
   console.log('  Password: Password123!');
-  console.log('\nAdmin Account:');
-  console.log('  Email: admin.test@gmail.com');
-  console.log('  Password: Password123!\n');
+  console.log('  Role: sales');
+  console.log('\n🚚 Delivery Account:');
+  console.log('  Email: delivery.test@gmail.com');
+  console.log('  Password: Password123!');
+  console.log('  Role: delivery');
+  console.log('\n💰 Collector Account:');
+  console.log('  Email: collector.test@gmail.com');
+  console.log('  Password: Password123!');
+  console.log('  Role: collector\n');
 
   process.exit(0);
 }

@@ -1,5 +1,6 @@
+import { useState, useEffect } from 'react';
 import { ScrollView, Image, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { YStack, XStack, Text, Theme } from 'tamagui';
+import { YStack, XStack, Text, Theme, Spinner } from 'tamagui';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, Stack } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,8 +11,10 @@ import {
   Bell,
   BarChart3,
   MessageCircle,
-  User
+  User,
+  Package
 } from '@tamagui/lucide-icons';
+import { supabase } from '../lib/supabase';
 
 // --- Constants & Theming ---
 const THEME = {
@@ -66,6 +69,56 @@ const TabItem = ({ icon: Icon, label, isActive, onPress }: { icon: any; label: s
 export default function SurveyorDashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [userProfile, setUserProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchUserProfile();
+  }, []);
+
+  const fetchUserProfile = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      setUserProfile(profile);
+    } catch (error) {
+      console.error('Error fetching profile:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Get role-specific welcome message
+  const getWelcomeMessage = () => {
+    if (!userProfile) return { title: 'Welcome', subtitle: 'Ready for your next task?' };
+
+    const firstName = userProfile.full_name?.split(' ')[0] || 'User';
+    const roleNames: Record<string, string> = {
+      surveyor: 'Surveyor',
+      sales: 'Sales Agent',
+      delivery: 'Delivery',
+      collector: 'Collector',
+      admin: 'Admin',
+      sub_admin: 'Sub Admin',
+    };
+
+    const roleName = roleNames[userProfile.role] || 'User';
+
+    return {
+      title: `Welcome, ${firstName}`,
+      subtitle: userProfile.role === 'sales'
+        ? 'Complete your daily store visits'
+        : 'Ready for your next task in the field?',
+      role: userProfile.role,
+    };
+  };
 
   // Navigation handlers
   const navigate = (screen: string) => {
@@ -78,9 +131,21 @@ export default function SurveyorDashboardScreen() {
       router.push('/announcement');
     } else if (screen === 'Account') {
       router.push('/account');
+    } else if (screen === 'AssignedStores') {
+      router.push('/sales');
     }
     // Add other navigation handlers as needed
   };
+
+  if (loading) {
+    return (
+      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
+        <Spinner size="large" color={THEME.primary} />
+      </YStack>
+    );
+  }
+
+  const welcomeMsg = getWelcomeMessage();
 
   return (
     <>
@@ -113,15 +178,19 @@ export default function SurveyorDashboardScreen() {
           <XStack justifyContent="space-between" alignItems="center">
             <YStack gap="$2" flex={1}>
               <Text color={THEME.bannerText} fontSize="$8" fontWeight="800">
-                Welcome, Surveyor
+                {welcomeMsg.title}
               </Text>
               <Text color={THEME.bannerText} fontSize="$3" style={{ opacity: 0.9 }}>
-                Ready for your next task in the field?
+                {welcomeMsg.subtitle}
               </Text>
             </YStack>
             {/* Illustration Placeholder */}
             <Image
-              source={{ uri: 'https://via.placeholder.com/120x100/58a375/ffffff?text=Surveyor' }}
+              source={{
+                uri: welcomeMsg.role === 'sales'
+                  ? 'https://via.placeholder.com/120x100/58a375/ffffff?text=Sales'
+                  : 'https://via.placeholder.com/120x100/58a375/ffffff?text=Surveyor'
+              }}
               style={{ width: 120, height: 100 }}
               resizeMode="contain"
             />
@@ -155,6 +224,13 @@ export default function SurveyorDashboardScreen() {
                 label="Announcement"
                 onPress={() => navigate('Announcement')}
               />
+              {welcomeMsg.role === 'sales' && (
+                <ActionItem
+                  icon={Package}
+                  label="Assigned Stores"
+                  onPress={() => navigate('AssignedStores')}
+                />
+              )}
             </XStack>
 
             {/* You could add a "Recent Activity" list here later */}

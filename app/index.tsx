@@ -15,6 +15,14 @@ import {
   Theme,
   Separator
 } from 'tamagui';
+import {
+  Rocket,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Sparkles
+} from '@tamagui/lucide-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../lib/supabase';
 import { useRouter } from 'expo-router';
@@ -69,7 +77,7 @@ export default function LoginScreen() {
   return (
     <Theme name="light">
       <LinearGradient
-        colors={['#0F172A', '#1E293B', '#020617']}
+        colors={['#1a4d3a', '#2b805c', '#1f6047']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ flex: 1 }}
@@ -100,12 +108,12 @@ export default function LoginScreen() {
                 {/* Header */}
                 <YStack alignItems="center" gap="$2" marginBottom="$2">
                   <YStack
-                    backgroundColor="$blue3"
+                    backgroundColor="#e8f5f0"
                     padding="$3"
                     borderRadius="$6"
                     marginBottom="$2"
                   >
-                    <Text style={{ fontSize: 32 }}>💼</Text>
+                    <Rocket size={32} color="#2b805c" />
                   </YStack>
                   <Text fontSize="$8" fontWeight="800" color="$gray12">
                     Welcome Back
@@ -125,13 +133,13 @@ export default function LoginScreen() {
                     </Text>
                     <XStack
                       alignItems="center"
-                      borderWidth={1}
-                      borderColor={emailFocus ? '$blue8' : '$gray5'}
+                      borderWidth={2}
+                      borderColor={emailFocus ? '#2b805c' : '$gray5'}
                       borderRadius="$4"
                       paddingHorizontal="$3"
-                      backgroundColor={emailFocus ? '$blue1' : '$gray1'}
+                      backgroundColor={emailFocus ? '#f0f9f5' : '$gray1'}
                     >
-                      <Text style={{ fontSize: 20, marginRight: 4 }}>✉️</Text>
+                      <Mail size={20} color={emailFocus ? '#2b805c' : '$gray9'} />
                       <Input
                         flex={1}
                         unstyled
@@ -157,13 +165,13 @@ export default function LoginScreen() {
                     </Text>
                     <XStack
                       alignItems="center"
-                      borderWidth={1}
-                      borderColor={passFocus ? '$blue8' : '$gray5'}
+                      borderWidth={2}
+                      borderColor={passFocus ? '#2b805c' : '$gray5'}
                       borderRadius="$4"
                       paddingHorizontal="$3"
-                      backgroundColor={passFocus ? '$blue1' : '$gray1'}
+                      backgroundColor={passFocus ? '#f0f9f5' : '$gray1'}
                     >
-                      <Text style={{ fontSize: 20, marginRight: 4 }}>🔒</Text>
+                      <Lock size={20} color={passFocus ? '#2b805c' : '$gray9'} />
                       <Input
                         flex={1}
                         unstyled
@@ -180,9 +188,11 @@ export default function LoginScreen() {
                       />
                       <TouchableWithoutFeedback onPress={() => setShowPassword(!showPassword)}>
                         <YStack padding="$2">
-                          <Text style={{ fontSize: 20 }}>
-                            {showPassword ? '👁️' : '🙈'}
-                          </Text>
+                          {showPassword ? (
+                            <Eye size={20} color={passFocus ? '#2b805c' : '$gray9'} />
+                          ) : (
+                            <EyeOff size={20} color={passFocus ? '#2b805c' : '$gray9'} />
+                          )}
                         </YStack>
                       </TouchableWithoutFeedback>
                     </XStack>
@@ -206,23 +216,32 @@ export default function LoginScreen() {
                   {/* Empty View maintains layout stability when no error */}
 
                   {/* Submit Button */}
-                  <Button
-                    onPress={handleLogin}
-                    disabled={loading}
-                    backgroundColor="#0F172A"
-                    borderRadius="$4"
-                    height={50}
-                    pressStyle={{ opacity: 0.9, scale: 0.98 }}
-                  >
-                    {loading ? (
-                      <Spinner color="white" />
-                    ) : (
-                      <XStack gap="$2" alignItems="center">
-                        <Text color="white" fontWeight="bold" fontSize="$4">Sign In</Text>
-                        <Text style={{ color: 'white', fontSize: 18 }}>→</Text>
-                      </XStack>
-                    )}
-                  </Button>
+                  <YStack borderRadius="$4" overflow="hidden">
+                    <LinearGradient
+                      colors={['#2b805c', '#3a9970', '#2b805c']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={{ borderRadius: 8 }}
+                    >
+                      <Button
+                        onPress={handleLogin}
+                        disabled={loading}
+                        backgroundColor="transparent"
+                        borderRadius="$4"
+                        height={50}
+                        pressStyle={{ opacity: 0.9, scale: 0.98 }}
+                      >
+                        {loading ? (
+                          <Spinner color="white" />
+                        ) : (
+                          <XStack gap="$2" alignItems="center">
+                            <Text color="white" fontWeight="bold" fontSize="$4">Sign In</Text>
+                            <Sparkles size={18} color="white" />
+                          </XStack>
+                        )}
+                      </Button>
+                    </LinearGradient>
+                  </YStack>
                 </YStack>
 
                 <Separator marginVertical="$2" borderColor="$gray4" />
