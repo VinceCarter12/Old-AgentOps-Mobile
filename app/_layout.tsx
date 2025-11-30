@@ -7,7 +7,11 @@ import { offlineSyncService } from '../lib/offlineSync';
 import { initializePushNotifications } from '../lib/pushNotifications';
 
 export default function RootLayout() {
+  console.log('RootLayout: Rendering');
+
   useEffect(() => {
+    console.log('RootLayout: Mount effect running');
+
     // Initialize services when app starts
     const initializeServices = async () => {
       try {
@@ -26,22 +30,13 @@ export default function RootLayout() {
     initializeServices();
   }, []);
 
+  console.log('RootLayout: Returning JSX');
+
   return (
     <SafeAreaProvider>
       <TamaguiProvider config={config}>
         <PortalProvider shouldAddRootHost>
-          <Stack>
-            {/* Hide header for all screens */}
-            <Stack.Screen name="index" options={{ headerShown: false }} />
-            <Stack.Screen name="dashboard" options={{ headerShown: false }} />
-            <Stack.Screen name="account" options={{ headerShown: false }} />
-            <Stack.Screen name="announcement" options={{ headerShown: false }} />
-            <Stack.Screen name="map" options={{ headerShown: false }} />
-            <Stack.Screen name="survey" options={{ headerShown: false }} />
-            <Stack.Screen name="sales" options={{ headerShown: false }} />
-            <Stack.Screen name="attendance" options={{ headerShown: false }} />
-            <Stack.Screen name="collector" options={{ headerShown: false }} />
-          </Stack>
+          <Stack screenOptions={{ headerShown: false }} />
         </PortalProvider>
       </TamaguiProvider>
     </SafeAreaProvider>
