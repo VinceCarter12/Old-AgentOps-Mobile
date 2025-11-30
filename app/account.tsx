@@ -1,12 +1,25 @@
 import { useState, useEffect } from 'react';
-import { View, StyleSheet, TouchableOpacity, Alert, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Alert, ScrollView, Image } from 'react-native';
 import { Text, YStack, XStack, Separator } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, User, Mail, MapPin, Briefcase, LogOut } from '@tamagui/lucide-icons';
+import { ArrowLeft, User, Mail, Phone, Briefcase, LogOut, Shield } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../lib/types';
+
+const THEME = {
+  primary: '#58a375',
+  primaryDark: '#1a1817',
+  gradientStart: '#1a1817',
+  gradientMiddle: '#2d4a3e',
+  gradientEnd: '#58a375',
+  iconBg: '#e8f5ed',
+  textPrimary: '#0F172A',
+  textSecondary: '#64748B',
+  background: '#F8FAFC',
+  cardBg: '#FFFFFF',
+};
 
 export default function AccountScreen() {
   const router = useRouter();
@@ -86,72 +99,142 @@ export default function AccountScreen() {
     }
   };
 
+  const getRoleBadgeColor = (role: string) => {
+    switch (role) {
+      case 'admin':
+        return '#9333EA';
+      case 'sub_admin':
+        return '#3B82F6';
+      case 'surveyor':
+        return '#06B6D4';
+      case 'sales':
+        return THEME.primary;
+      case 'delivery':
+        return '#F97316';
+      case 'collector':
+        return '#EAB308';
+      default:
+        return '#6B7280';
+    }
+  };
+
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.container}>
-        {/* Header */}
-        <LinearGradient colors={['#0F172A', '#1E293B', '#334155']} style={styles.header}>
+        {/* Header with Modern Gradient */}
+        <LinearGradient
+          colors={[THEME.gradientStart, THEME.gradientMiddle, THEME.gradientEnd]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.header, { paddingTop: insets.top + 16 }]}
+        >
           {/* Back Button */}
           <TouchableOpacity
-            style={[styles.backButton, { top: insets.top + 16 }]}
+            style={styles.backButton}
             onPress={() => router.back()}
             activeOpacity={0.8}
           >
             <ArrowLeft size={24} color="#FFFFFF" />
           </TouchableOpacity>
 
+          {/* Profile Header */}
           <View style={styles.headerContent}>
-            <View style={styles.avatarLarge}>
-              <User size={48} color="#FFFFFF" />
-            </View>
-            <Text fontSize={24} fontWeight="bold" style={styles.headerTitle}>
-              My Account
-            </Text>
-            <Text fontSize={14} style={styles.headerSubtitle}>
+            {/* Avatar */}
+            {user?.avatar_url ? (
+              <Image
+                source={{ uri: user.avatar_url }}
+                style={styles.avatarLarge}
+              />
+            ) : (
+              <View style={styles.avatarLarge}>
+                <Text fontSize={36} fontWeight="800" color="#FFFFFF">
+                  {user?.full_name?.charAt(0).toUpperCase() || 'U'}
+                </Text>
+              </View>
+            )}
+
+            <Text fontSize={28} fontWeight="800" color="#FFFFFF" marginTop={16}>
               {user?.full_name || 'Loading...'}
             </Text>
+
+            {user?.role && (
+              <View style={[styles.roleBadge, { backgroundColor: getRoleBadgeColor(user.role) }]}>
+                <Shield size={14} color="#FFFFFF" />
+                <Text fontSize={13} fontWeight="700" color="#FFFFFF">
+                  {getRoleLabel(user.role)}
+                </Text>
+              </View>
+            )}
           </View>
         </LinearGradient>
 
         {/* Content */}
         <ScrollView style={styles.contentContainer}>
           <View style={styles.content}>
-            {/* Profile Information Card */}
+            {/* Contact Information Card */}
             <View style={styles.card}>
-              <Text fontSize={16} fontWeight="700" color="#0F172A" marginBottom={16}>
-                Profile Information
+              <Text fontSize={18} fontWeight="800" color={THEME.textPrimary} marginBottom={20}>
+                Contact Information
               </Text>
 
-              <YStack gap="$3">
-                {/* Full Name */}
+              <YStack gap="$4">
+                {/* Email */}
                 <XStack gap="$3" alignItems="center">
-                  <View style={styles.iconCircle}>
-                    <User size={20} color="#38BDF8" />
+                  <View style={[styles.iconCircle, { backgroundColor: THEME.iconBg }]}>
+                    <Mail size={22} color={THEME.primary} />
                   </View>
                   <YStack flex={1}>
-                    <Text fontSize={12} color="#64748B" marginBottom={2}>
-                      Full Name
+                    <Text fontSize={12} color={THEME.textSecondary} marginBottom={4} fontWeight="600">
+                      EMAIL ADDRESS
                     </Text>
-                    <Text fontSize={15} fontWeight="600" color="#0F172A">
-                      {user?.full_name || 'N/A'}
+                    <Text fontSize={16} fontWeight="600" color={THEME.textPrimary}>
+                      {email || 'N/A'}
                     </Text>
                   </YStack>
                 </XStack>
 
-                <Separator borderColor="#E2E8F0" />
+                {user?.phone_number && (
+                  <>
+                    <Separator borderColor="#E2E8F0" />
 
-                {/* Email */}
+                    {/* Phone */}
+                    <XStack gap="$3" alignItems="center">
+                      <View style={[styles.iconCircle, { backgroundColor: THEME.iconBg }]}>
+                        <Phone size={22} color={THEME.primary} />
+                      </View>
+                      <YStack flex={1}>
+                        <Text fontSize={12} color={THEME.textSecondary} marginBottom={4} fontWeight="600">
+                          PHONE NUMBER
+                        </Text>
+                        <Text fontSize={16} fontWeight="600" color={THEME.textPrimary}>
+                          {user.phone_number}
+                        </Text>
+                      </YStack>
+                    </XStack>
+                  </>
+                )}
+              </YStack>
+            </View>
+
+            {/* Account Details Card */}
+            <View style={styles.card}>
+              <Text fontSize={18} fontWeight="800" color={THEME.textPrimary} marginBottom={20}>
+                Account Details
+              </Text>
+
+              <YStack gap="$4">
+                {/* Full Name */}
                 <XStack gap="$3" alignItems="center">
-                  <View style={styles.iconCircle}>
-                    <Mail size={20} color="#38BDF8" />
+                  <View style={[styles.iconCircle, { backgroundColor: THEME.iconBg }]}>
+                    <User size={22} color={THEME.primary} />
                   </View>
                   <YStack flex={1}>
-                    <Text fontSize={12} color="#64748B" marginBottom={2}>
-                      Email Address
+                    <Text fontSize={12} color={THEME.textSecondary} marginBottom={4} fontWeight="600">
+                      FULL NAME
                     </Text>
-                    <Text fontSize={15} fontWeight="600" color="#0F172A">
-                      {email || 'N/A'}
+                    <Text fontSize={16} fontWeight="600" color={THEME.textPrimary}>
+                      {user?.full_name || 'N/A'}
                     </Text>
                   </YStack>
                 </XStack>
@@ -160,39 +243,18 @@ export default function AccountScreen() {
 
                 {/* Role */}
                 <XStack gap="$3" alignItems="center">
-                  <View style={styles.iconCircle}>
-                    <Briefcase size={20} color="#38BDF8" />
+                  <View style={[styles.iconCircle, { backgroundColor: THEME.iconBg }]}>
+                    <Briefcase size={22} color={THEME.primary} />
                   </View>
                   <YStack flex={1}>
-                    <Text fontSize={12} color="#64748B" marginBottom={2}>
-                      Role
+                    <Text fontSize={12} color={THEME.textSecondary} marginBottom={4} fontWeight="600">
+                      ROLE & POSITION
                     </Text>
-                    <Text fontSize={15} fontWeight="600" color="#0F172A">
+                    <Text fontSize={16} fontWeight="600" color={THEME.textPrimary}>
                       {user?.role ? getRoleLabel(user.role) : 'N/A'}
                     </Text>
                   </YStack>
                 </XStack>
-
-                {user?.assigned_territory && (
-                  <>
-                    <Separator borderColor="#E2E8F0" />
-
-                    {/* Territory */}
-                    <XStack gap="$3" alignItems="center">
-                      <View style={styles.iconCircle}>
-                        <MapPin size={20} color="#38BDF8" />
-                      </View>
-                      <YStack flex={1}>
-                        <Text fontSize={12} color="#64748B" marginBottom={2}>
-                          Assigned Territory
-                        </Text>
-                        <Text fontSize={15} fontWeight="600" color="#0F172A">
-                          {user.assigned_territory}
-                        </Text>
-                      </YStack>
-                    </XStack>
-                  </>
-                )}
               </YStack>
             </View>
 
@@ -203,22 +265,20 @@ export default function AccountScreen() {
               disabled={loading}
               activeOpacity={0.8}
             >
-              <LinearGradient
-                colors={['#EF4444', '#DC2626']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.logoutGradient}
-              >
-                <LogOut size={20} color="#FFFFFF" />
-                <Text fontSize={16} fontWeight="700" color="#FFFFFF">
+              <View style={styles.logoutContent}>
+                <LogOut size={22} color="#EF4444" />
+                <Text fontSize={17} fontWeight="700" color="#EF4444">
                   {loading ? 'Logging out...' : 'Logout'}
                 </Text>
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
 
             {/* App Version */}
-            <Text fontSize={12} color="#94A3B8" textAlign="center" marginTop={24}>
+            <Text fontSize={13} color="#94A3B8" textAlign="center" marginTop={32} fontWeight="500">
               AgentOps Mobile v1.0.0
+            </Text>
+            <Text fontSize={12} color="#CBD5E1" textAlign="center" marginTop={4}>
+              © 2025 AgentOps. All rights reserved.
             </Text>
           </View>
         </ScrollView>
@@ -230,85 +290,87 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: THEME.background,
   },
   header: {
-    height: '25%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingTop: 50,
-    paddingBottom: 20,
+    paddingBottom: 40,
     position: 'relative',
   },
   backButton: {
     position: 'absolute',
+    top: 60,
     left: 16,
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   headerContent: {
     alignItems: 'center',
+    paddingTop: 60,
   },
   avatarLarge: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#38BDF8',
-    marginBottom: 12,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 4,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
-  headerTitle: {
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    color: 'rgba(255,255,255,0.8)',
+  roleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginTop: 12,
   },
   contentContainer: {
     flex: 1,
-    marginTop: -30,
+    marginTop: -20,
   },
   content: {
     paddingHorizontal: 16,
-    paddingTop: 30,
+    paddingTop: 20,
     paddingBottom: 40,
   },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
+    backgroundColor: THEME.cardBg,
+    borderRadius: 20,
+    padding: 24,
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#E6F4FE',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
   },
   logoutButton: {
-    borderRadius: 12,
-    overflow: 'hidden',
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: '#FEE2E2',
+    backgroundColor: '#FEF2F2',
     marginTop: 8,
+    overflow: 'hidden',
   },
-  logoutGradient: {
+  logoutContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
-    paddingVertical: 16,
+    paddingVertical: 18,
     paddingHorizontal: 24,
   },
 });

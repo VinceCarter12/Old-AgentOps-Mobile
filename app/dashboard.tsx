@@ -9,11 +9,12 @@ import {
   PlusCircle,
   Map,
   Bell,
-  BarChart3,
-  MessageCircle,
   User,
   Package,
-  Clock
+  Clock,
+  DollarSign,
+  Store,
+  Receipt
 } from '@tamagui/lucide-icons';
 import { supabase } from '../lib/supabase';
 
@@ -24,7 +25,6 @@ const THEME = {
   bannerText: '#ffffff',
   background: '#ffffff',
   iconBg: '#e8f5ed', // Light green for icon backgrounds
-  inactiveTab: '#9ca3af', // Gray for inactive tabs
   gradientStart: '#1a1817', // Dark charcoal
   gradientMiddle: '#2d4a3e', // Dark green
   gradientEnd: '#58a375', // Primary green
@@ -45,22 +45,6 @@ const ActionItem = ({ icon: Icon, label, onPress }: { icon: any; label: string; 
         <Icon size={32} color={THEME.primary} />
       </YStack>
       <Text fontSize="$3" fontWeight="500" textAlign="center" color="$gray12">
-        {label}
-      </Text>
-    </YStack>
-  </TouchableOpacity>
-);
-
-// --- Reusable Component: Bottom Tab Bar Item ---
-const TabItem = ({ icon: Icon, label, isActive, onPress }: { icon: any; label: string; isActive: boolean; onPress: () => void }) => (
-  <TouchableOpacity onPress={onPress} style={styles.tabItem}>
-    <YStack alignItems="center" gap="$1">
-      <Icon size={24} color={isActive ? THEME.primary : '#ffffff'} />
-      <Text
-        fontSize="$2"
-        fontWeight={isActive ? '700' : '500'}
-        color={isActive ? THEME.primary : '#ffffff'}
-      >
         {label}
       </Text>
     </YStack>
@@ -112,11 +96,16 @@ export default function SurveyorDashboardScreen() {
 
     const roleName = roleNames[userProfile.role] || 'User';
 
+    const subtitles: Record<string, string> = {
+      sales: 'Complete your daily store visits',
+      collector: 'Ready to collect payments today?',
+      surveyor: 'Ready for your next survey task?',
+      delivery: 'Ready for your deliveries today?',
+    };
+
     return {
       title: `Welcome, ${firstName}`,
-      subtitle: userProfile.role === 'sales'
-        ? 'Complete your daily store visits'
-        : 'Ready for your next task in the field?',
+      subtitle: subtitles[userProfile.role] || 'Ready for your next task in the field?',
       role: userProfile.role,
     };
   };
@@ -136,6 +125,12 @@ export default function SurveyorDashboardScreen() {
       router.push('/sales');
     } else if (screen === 'Attendance') {
       router.push('/attendance');
+    } else if (screen === 'CollectorStores') {
+      router.push('/collector');
+    } else if (screen === 'CollectPayment') {
+      router.push('/collector/collect');
+    } else if (screen === 'TodayCollections') {
+      router.push('/collector/history');
     }
     // Add other navigation handlers as needed
   };
@@ -205,83 +200,89 @@ export default function SurveyorDashboardScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{
             flexGrow: 1,
-            paddingBottom: Platform.OS === 'ios' ? insets.bottom + 80 : 96,
+            paddingBottom: 24,
           }}
         >
           <YStack padding="$5" gap="$4">
 
             {/* Action Grid */}
             <XStack flexWrap="wrap" marginHorizontal="$-2">
+              {/* Attendance - All roles */}
               <ActionItem
                 icon={Clock}
                 label="Attendance"
                 onPress={() => navigate('Attendance')}
               />
-              <ActionItem
-                icon={PlusCircle}
-                label="New Survey"
-                onPress={() => navigate('NewSurvey')}
-              />
-              <ActionItem
-                icon={Map}
-                label="Map"
-                onPress={() => navigate('Map')}
-              />
-              <ActionItem
-                icon={Bell}
-                label="Announcement"
-                onPress={() => navigate('Announcement')}
-              />
-              {welcomeMsg.role === 'sales' && (
-                <ActionItem
-                  icon={Package}
-                  label="Assigned Stores"
-                  onPress={() => navigate('AssignedStores')}
-                />
+
+              {/* Surveyor modules */}
+              {(welcomeMsg.role === 'surveyor' || !welcomeMsg.role) && (
+                <>
+                  <ActionItem
+                    icon={PlusCircle}
+                    label="New Survey"
+                    onPress={() => navigate('NewSurvey')}
+                  />
+                  <ActionItem
+                    icon={Map}
+                    label="Map"
+                    onPress={() => navigate('Map')}
+                  />
+                  <ActionItem
+                    icon={Bell}
+                    label="Announcement"
+                    onPress={() => navigate('Announcement')}
+                  />
+                </>
               )}
+
+              {/* Sales modules */}
+              {welcomeMsg.role === 'sales' && (
+                <>
+                  <ActionItem
+                    icon={Package}
+                    label="Assigned Stores"
+                    onPress={() => navigate('AssignedStores')}
+                  />
+                  <ActionItem
+                    icon={Map}
+                    label="Map"
+                    onPress={() => navigate('Map')}
+                  />
+                  <ActionItem
+                    icon={Bell}
+                    label="Announcement"
+                    onPress={() => navigate('Announcement')}
+                  />
+                </>
+              )}
+
+              {/* Collector modules */}
+              {welcomeMsg.role === 'collector' && (
+                <>
+                  <ActionItem
+                    icon={Store}
+                    label="Assigned Stores"
+                    onPress={() => navigate('CollectorStores')}
+                  />
+                  <ActionItem
+                    icon={Receipt}
+                    label="Today's Collections"
+                    onPress={() => navigate('TodayCollections')}
+                  />
+                </>
+              )}
+
+              {/* Account - All roles */}
+              <ActionItem
+                icon={User}
+                label="Account"
+                onPress={() => navigate('Account')}
+              />
             </XStack>
 
             {/* You could add a "Recent Activity" list here later */}
           </YStack>
         </ScrollView>
-
-        {/* 3. Floating Bottom Navigation Bar */}
-        <YStack
-          position="absolute"
-          bottom={Platform.OS === 'ios' ? insets.bottom + 16 : 16}
-          left={16}
-          right={16}
-          backgroundColor="black"
-          borderRadius="$8"
-          paddingVertical="$3"
-          paddingHorizontal="$2"
-          shadowColor="black"
-          shadowOffset={{ width: 0, height: 4 }}
-          shadowOpacity={0.3}
-          shadowRadius={8}
-          elevation={8}
-        >
-          <XStack justifyContent="space-around" alignItems="center">
-            <TabItem
-              icon={BarChart3}
-              label="Activity"
-              isActive={false}
-              onPress={() => navigate('Activity')}
-            />
-            <TabItem
-              icon={MessageCircle}
-              label="Messages"
-              isActive={false}
-              onPress={() => navigate('Messages')}
-            />
-            <TabItem
-              icon={User}
-              label="Account"
-              isActive={false}
-              onPress={() => navigate('Account')}
-            />
-          </XStack>
-        </YStack>
 
         </YStack>
       </Theme>
@@ -294,10 +295,5 @@ const styles = StyleSheet.create({
     width: '25%',
     padding: 8,
     alignItems: 'center',
-  },
-  tabItem: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 4,
   },
 });

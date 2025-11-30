@@ -6,28 +6,33 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Clock,
   MapPin,
-  Camera,
   CheckCircle2,
   XCircle,
   ChevronLeft,
   WifiOff,
   Wifi,
-  Lock
+  Fingerprint,
+  LogIn,
+  LogOut,
 } from '@tamagui/lucide-icons';
 import * as Location from 'expo-location';
-import { Camera as ExpoCamera } from 'expo-camera';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { supabase } from '../../lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PinDialog } from '../../components/PinDialog';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const THEME = {
   primary: '#58a375',
-  primaryDark: '#1a1817',
+  primaryDark: '#3d6b4f',
+  primaryLight: '#7bc59d',
+  secondary: '#1a1817',
   success: '#10b981',
   error: '#ef4444',
   warning: '#f59e0b',
-  background: '#ffffff',
-  cardBg: '#f9fafb',
+  background: '#f8f9fa',
+  cardBg: '#ffffff',
+  textPrimary: '#1f2937',
+  textSecondary: '#6b7280',
 };
 
 interface AttendanceRecord {
@@ -41,7 +46,6 @@ interface AttendanceRecord {
   clock_out_lat?: number;
   clock_out_long?: number;
   selfie_url?: string;
-  device_id: string;
 }
 
 export default function AttendanceScreen() {
@@ -54,13 +58,7 @@ export default function AttendanceScreen() {
   const [location, setLocation] = useState<{lat: number; lng: number} | null>(null);
   const [isOnline, setIsOnline] = useState(true);
   const [userId, setUserId] = useState<string>('');
-
-  // PIN and device states
-  const [userPin, setUserPin] = useState<string | null>(null);
-  const [registeredDeviceId, setRegisteredDeviceId] = useState<string | null>(null);
-  const [currentDeviceId, setCurrentDeviceId] = useState<string>('');
-  const [showPinDialog, setShowPinDialog] = useState(false);
-  const [pinAction, setPinAction] = useState<'clock_in' | 'clock_out' | null>(null);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
 
   useEffect(() => {
     initialize();
@@ -79,8 +77,10 @@ export default function AttendanceScreen() {
       }
       setUserId(user.id);
 
-      // Load user PIN
-      await loadUserPin(user.id);
+      // Check biometric availability
+      const compatible = await LocalAuthentication.hasHardwareAsync();
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      setBiometricAvailable(compatible && enrolled);
 
       // Request permissions
       await requestPermissions();
@@ -97,84 +97,14 @@ export default function AttendanceScreen() {
     }
   };
 
-  const loadUserPin = async (uid: string) => {
-    try {
-      // Get current device ID
-      const devId = await getDeviceId();
-      setCurrentDeviceId(devId);
-
-      // Fetch PIN from profiles
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('attendance_pin')
-        .eq('id', uid)
-        .single();
-
-      // Fetch registered device for this user with this device ID
-      const { data: registeredDevice, error: deviceError } = await supabase
-        .from('registered_devices')
-        .select('device_id, is_active')
-        .eq('user_id', uid)
-        .eq('device_id', devId)
-        .eq('is_active', true)
-        .maybeSingle();
-
-      if (profileError) {
-        console.error('Error fetching PIN from database:', profileError);
-        // Fallback to cached data if offline
-        const cachedPin = await AsyncStorage.getItem(`user_pin_${uid}`);
-        const cachedDeviceRegistered = await AsyncStorage.getItem(`device_registered_${uid}`);
-        if (cachedPin) setUserPin(cachedPin);
-        if (cachedDeviceRegistered === 'true') setRegisteredDeviceId(devId);
-        return;
-      }
-
-      const dbPin = profile?.attendance_pin;
-
-      if (dbPin) {
-        // Cache the PIN for offline use
-        await AsyncStorage.setItem(`user_pin_${uid}`, dbPin);
-        setUserPin(dbPin);
-      } else {
-        // No PIN in database - user needs to contact admin
-        setTimeout(() => {
-          Alert.alert(
-            'Attendance PIN Not Set',
-            'Your attendance PIN has not been configured. Please contact your administrator to set up your PIN.',
-            [{ text: 'OK' }]
-          );
-        }, 1000);
-      }
-
-      // Check if this device is registered
-      if (registeredDevice && registeredDevice.is_active) {
-        // Device is registered and active
-        setRegisteredDeviceId(devId);
-        await AsyncStorage.setItem(`device_registered_${uid}`, 'true');
-      } else {
-        // Device is not registered
-        setRegisteredDeviceId(null);
-        await AsyncStorage.setItem(`device_registered_${uid}`, 'false');
-      }
-    } catch (error) {
-      console.error('Error loading attendance settings:', error);
-      // Fallback to cached data if available
-      const cachedPin = await AsyncStorage.getItem(`user_pin_${uid}`);
-      const cachedDeviceRegistered = await AsyncStorage.getItem(`device_registered_${uid}`);
-      if (cachedPin) setUserPin(cachedPin);
-      if (cachedDeviceRegistered === 'true') setRegisteredDeviceId(currentDeviceId);
-    }
-  };
-
   const requestPermissions = async () => {
     try {
       const { status: locationStatus } = await Location.requestForegroundPermissionsAsync();
-      const { status: cameraStatus } = await ExpoCamera.requestCameraPermissionsAsync();
 
-      if (locationStatus !== 'granted' || cameraStatus !== 'granted') {
+      if (locationStatus !== 'granted') {
         Alert.alert(
           'Permissions Required',
-          'Please enable Location and Camera permissions for attendance tracking.'
+          'Please enable Location permissions for attendance tracking.'
         );
       }
     } catch (error) {
@@ -198,7 +128,6 @@ export default function AttendanceScreen() {
     try {
       const today = new Date().toISOString().split('T')[0];
 
-      // Try to load from database
       const { data, error } = await supabase
         .from('daily_attendance')
         .select('*')
@@ -209,7 +138,6 @@ export default function AttendanceScreen() {
       if (error && error.code !== 'PGRST116') {
         console.error('Error loading attendance:', error);
         setIsOnline(false);
-        // Load from local storage
         const localData = await AsyncStorage.getItem(`attendance_${today}`);
         if (localData) {
           setTodayAttendance(JSON.parse(localData));
@@ -224,36 +152,31 @@ export default function AttendanceScreen() {
     }
   };
 
-  const handlePinVerify = (pin: string) => {
-    if (pin === userPin) {
-      setShowPinDialog(false);
-
-      // Execute the pending action
-      if (pinAction === 'clock_in') {
-        executeClockIn();
-      } else if (pinAction === 'clock_out') {
-        executeClockOut();
+  const authenticateUser = async (): Promise<boolean> => {
+    try {
+      if (!biometricAvailable) {
+        return true; // Skip if biometric not available
       }
+
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Authenticate to record attendance',
+        fallbackLabel: 'Use Passcode',
+        disableDeviceFallback: false,
+      });
+
+      if (result.success) {
+        return true;
+      } else {
+        Alert.alert('Authentication Failed', 'Please try again.');
+        return false;
+      }
+    } catch (error) {
+      console.error('Authentication error:', error);
+      return false;
     }
-    // Error is handled in PinDialog component
   };
 
   const handleClockIn = async () => {
-    if (!userPin) {
-      Alert.alert('PIN Required', 'Your attendance PIN has not been configured. Please contact your administrator.');
-      return;
-    }
-
-    // Check if device is registered (if device registration is required)
-    if (registeredDeviceId && registeredDeviceId !== currentDeviceId) {
-      Alert.alert(
-        'Device Not Registered',
-        `This device is not authorized for attendance.\n\nYour Device ID: ${currentDeviceId}\n\nPlease contact your administrator to register this device.`,
-        [{ text: 'OK' }]
-      );
-      return;
-    }
-
     if (!location) {
       Alert.alert('Error', 'Please wait for GPS location...');
       return;
@@ -264,9 +187,11 @@ export default function AttendanceScreen() {
       return;
     }
 
-    // Show PIN dialog for verification
-    setPinAction('clock_in');
-    setShowPinDialog(true);
+    // Authenticate before clock in
+    const authenticated = await authenticateUser();
+    if (!authenticated) return;
+
+    executeClockIn();
   };
 
   const executeClockIn = async () => {
@@ -274,18 +199,15 @@ export default function AttendanceScreen() {
     try {
       const today = new Date().toISOString().split('T')[0];
       const now = new Date().toISOString();
-      const deviceId = await getDeviceId();
 
       const attendanceRecord: AttendanceRecord = {
         user_id: userId,
         work_date: today,
         clock_in_time: now,
-        clock_in_lat: location.lat,
-        clock_in_long: location.lng,
-        device_id: deviceId,
+        clock_in_lat: location?.lat,
+        clock_in_long: location?.lng,
       };
 
-      // Try to save to database
       const { data, error } = await supabase
         .from('daily_attendance')
         .insert([attendanceRecord])
@@ -294,7 +216,6 @@ export default function AttendanceScreen() {
 
       if (error) {
         console.error('Clock in error:', error);
-        // Save locally if offline
         await AsyncStorage.setItem(`attendance_${today}`, JSON.stringify(attendanceRecord));
         await AsyncStorage.setItem('pending_clock_in', JSON.stringify(attendanceRecord));
         setIsOnline(false);
@@ -314,21 +235,6 @@ export default function AttendanceScreen() {
   };
 
   const handleClockOut = async () => {
-    if (!userPin) {
-      Alert.alert('PIN Required', 'Your attendance PIN has not been configured. Please contact your administrator.');
-      return;
-    }
-
-    // Check if device is registered (if device registration is required)
-    if (registeredDeviceId && registeredDeviceId !== currentDeviceId) {
-      Alert.alert(
-        'Device Not Registered',
-        `This device is not authorized for attendance.\n\nYour Device ID: ${currentDeviceId}\n\nPlease contact your administrator to register this device.`,
-        [{ text: 'OK' }]
-      );
-      return;
-    }
-
     if (!location) {
       Alert.alert('Error', 'Please wait for GPS location...');
       return;
@@ -344,80 +250,65 @@ export default function AttendanceScreen() {
       return;
     }
 
+    // Authenticate before clock out
+    const authenticated = await authenticateUser();
+    if (!authenticated) return;
+
     Alert.alert(
       'Clock Out',
       'Are you sure you want to end your work day?',
       [
         { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clock Out',
-          onPress: () => {
-            // Show PIN dialog for verification
-            setPinAction('clock_out');
-            setShowPinDialog(true);
-          }
-        }
+        { text: 'Clock Out', onPress: executeClockOut, style: 'destructive' }
       ]
     );
   };
 
   const executeClockOut = async () => {
-            setLoading(true);
-            try {
-              const now = new Date().toISOString();
-              const today = new Date().toISOString().split('T')[0];
+    setLoading(true);
+    try {
+      const now = new Date().toISOString();
+      const today = new Date().toISOString().split('T')[0];
 
-              const updateData = {
-                clock_out_time: now,
-                clock_out_lat: location.lat,
-                clock_out_long: location.lng,
-              };
+      const updateData = {
+        clock_out_time: now,
+        clock_out_lat: location?.lat,
+        clock_out_long: location?.lng,
+      };
 
-              if (todayAttendance.id) {
-                // Update in database
-                const { data, error } = await supabase
-                  .from('daily_attendance')
-                  .update(updateData)
-                  .eq('id', todayAttendance.id)
-                  .select()
-                  .single();
+      if (todayAttendance?.id) {
+        const { data, error } = await supabase
+          .from('daily_attendance')
+          .update(updateData)
+          .eq('id', todayAttendance.id)
+          .select()
+          .single();
 
-                if (error) {
-                  console.error('Clock out error:', error);
-                  // Save locally
-                  const updatedRecord = { ...todayAttendance, ...updateData };
-                  await AsyncStorage.setItem(`attendance_${today}`, JSON.stringify(updatedRecord));
-                  await AsyncStorage.setItem('pending_clock_out', JSON.stringify(updatedRecord));
-                  setTodayAttendance(updatedRecord);
-                  setIsOnline(false);
-                  Alert.alert('Success (Offline)', 'Clocked out successfully! Will sync when online.');
-                } else {
-                  setTodayAttendance(data);
-                  setIsOnline(true);
-                  Alert.alert('Success', 'Clocked out successfully!');
-                }
-              } else {
-                // Local record only
-                const updatedRecord = { ...todayAttendance, ...updateData };
-                await AsyncStorage.setItem(`attendance_${today}`, JSON.stringify(updatedRecord));
-                setTodayAttendance(updatedRecord);
-                Alert.alert('Success (Offline)', 'Clocked out successfully! Will sync when online.');
-              }
-            } catch (error) {
-              console.error('Clock out error:', error);
-              Alert.alert('Error', 'Failed to clock out. Please try again.');
-            } finally {
-              setLoading(false);
-            }
-  };
-
-  const getDeviceId = async () => {
-    let deviceId = await AsyncStorage.getItem('device_id');
-    if (!deviceId) {
-      deviceId = `${Platform.OS}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      await AsyncStorage.setItem('device_id', deviceId);
+        if (error) {
+          console.error('Clock out error:', error);
+          const updatedRecord = { ...todayAttendance, ...updateData };
+          await AsyncStorage.setItem(`attendance_${today}`, JSON.stringify(updatedRecord));
+          await AsyncStorage.setItem('pending_clock_out', JSON.stringify(updatedRecord));
+          setTodayAttendance(updatedRecord);
+          setIsOnline(false);
+          Alert.alert('Success (Offline)', 'Clocked out successfully! Will sync when online.');
+        } else {
+          setTodayAttendance(data);
+          setIsOnline(true);
+          Alert.alert('Success', 'Clocked out successfully!');
+        }
+      } else {
+        const updatedRecord = { ...todayAttendance, ...updateData };
+        await AsyncStorage.setItem(`attendance_${today}`, JSON.stringify(updatedRecord));
+        setTodayAttendance(updatedRecord);
+        Alert.alert('Success (Offline)', 'Clocked out successfully! Will sync when online.');
+      }
+    } catch (error) {
+      console.error('Clock out error:', error);
+      Alert.alert('Error', 'Failed to clock out. Please try again.');
+    } finally {
+      setLoading(false);
     }
-    return deviceId;
   };
 
   const getWorkDuration = () => {
@@ -439,7 +330,7 @@ export default function AttendanceScreen() {
     return (
       <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
         <Spinner size="large" color={THEME.primary} />
-        <Text marginTop="$4" color="$gray10">Loading attendance...</Text>
+        <Text marginTop="$4" color={THEME.textSecondary} fontSize="$5">Loading attendance...</Text>
       </YStack>
     );
   }
@@ -449,143 +340,114 @@ export default function AttendanceScreen() {
 
   return (
     <YStack flex={1} backgroundColor={THEME.background}>
-      {/* Header */}
-      <YStack
-        paddingTop={insets.top}
-        paddingHorizontal="$4"
-        paddingBottom="$4"
-        backgroundColor={THEME.primaryDark}
+      {/* Header with Gradient */}
+      <LinearGradient
+        colors={[THEME.primary, THEME.primaryDark]}
+        style={{
+          paddingTop: insets.top,
+          paddingHorizontal: 16,
+          paddingBottom: 20,
+        }}
       >
-        <XStack alignItems="center" justifyContent="space-between">
+        <XStack alignItems="center" justifyContent="space-between" marginBottom="$4">
           <TouchableOpacity onPress={() => router.back()}>
-            <ChevronLeft size={24} color="#ffffff" />
+            <ChevronLeft size={28} color="#ffffff" />
           </TouchableOpacity>
-          <Text color="#ffffff" fontSize="$6" fontWeight="700">
+          <Text color="#ffffff" fontSize="$7" fontWeight="700">
             Attendance
           </Text>
           <XStack alignItems="center" gap="$2">
             {isOnline ? (
-              <Wifi size={20} color="#10b981" />
+              <Wifi size={22} color="#10b981" />
             ) : (
-              <WifiOff size={20} color="#ef4444" />
+              <WifiOff size={22} color="#ef4444" />
             )}
           </XStack>
         </XStack>
-      </YStack>
+
+        {/* Current Time in Header */}
+        <YStack alignItems="center" paddingVertical="$3">
+          <Text color="rgba(255,255,255,0.8)" fontSize="$3" marginBottom="$1">
+            {currentTime.toLocaleDateString('en-US', {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric'
+            })}
+          </Text>
+          <Text color="#ffffff" fontSize="$9" fontWeight="900" letterSpacing={1}>
+            {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </Text>
+        </YStack>
+      </LinearGradient>
 
       <ScrollView contentContainerStyle={{ padding: 16 }}>
-        {/* Current Time Card */}
-        <Card backgroundColor={THEME.cardBg} padding="$4" marginBottom="$4" borderRadius="$4" elevate>
-          <YStack alignItems="center" gap="$2">
-            <Clock size={48} color={THEME.primary} />
-            <Text fontSize="$8" fontWeight="700" color="$gray12">
-              {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </Text>
-            <Text fontSize="$4" color="$gray10">
-              {currentTime.toLocaleDateString('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-              })}
-            </Text>
-          </YStack>
-        </Card>
-
-        {/* Status Card */}
+        {/* Status Card with Enhanced Design */}
         <Card
           backgroundColor={isClockedIn ? THEME.success : isClockedOut ? THEME.primary : THEME.cardBg}
-          padding="$4"
+          padding="$5"
           marginBottom="$4"
-          borderRadius="$4"
-          elevate
+          borderRadius="$5"
+          borderWidth={isClockedIn || isClockedOut ? 0 : 1}
+          borderColor="$gray4"
         >
-          <XStack alignItems="center" justifyContent="center" gap="$2">
+          <YStack alignItems="center" gap="$3">
             {isClockedIn ? (
               <>
-                <CheckCircle2 size={24} color="#ffffff" />
-                <Text fontSize="$5" fontWeight="700" color="#ffffff">
+                <CheckCircle2 size={56} color="#ffffff" strokeWidth={2.5} />
+                <Text fontSize="$6" fontWeight="800" color="#ffffff" textAlign="center">
                   Currently Working
+                </Text>
+                <Text fontSize="$4" color="rgba(255,255,255,0.9)" textAlign="center">
+                  You're clocked in for the day
                 </Text>
               </>
             ) : isClockedOut ? (
               <>
-                <XCircle size={24} color="#ffffff" />
-                <Text fontSize="$5" fontWeight="700" color="#ffffff">
+                <XCircle size={56} color="#ffffff" strokeWidth={2.5} />
+                <Text fontSize="$6" fontWeight="800" color="#ffffff" textAlign="center">
                   Work Day Completed
+                </Text>
+                <Text fontSize="$4" color="rgba(255,255,255,0.9)" textAlign="center">
+                  Great job today!
                 </Text>
               </>
             ) : (
               <>
-                <Clock size={24} color={THEME.primary} />
-                <Text fontSize="$5" fontWeight="700" color={THEME.primary}>
-                  Not Clocked In
+                <Clock size={56} color={THEME.primary} strokeWidth={2.5} />
+                <Text fontSize="$6" fontWeight="800" color={THEME.textPrimary} textAlign="center">
+                  Ready to Start
+                </Text>
+                <Text fontSize="$4" color={THEME.textSecondary} textAlign="center">
+                  Clock in when you're ready
                 </Text>
               </>
             )}
-          </XStack>
+          </YStack>
         </Card>
 
-        {/* Device Registration Status */}
-        {currentDeviceId && (
-          <Card
-            backgroundColor={registeredDeviceId ? '#f0fdf4' : '#fef3c7'}
-            borderColor={registeredDeviceId ? THEME.success : THEME.warning}
-            borderWidth={1}
-            padding="$4"
-            marginBottom="$4"
-            borderRadius="$4"
-            elevate
-          >
-            <YStack gap="$2">
-              <XStack alignItems="center" gap="$2" marginBottom="$2">
-                <Lock size={20} color={registeredDeviceId ? THEME.success : THEME.warning} />
-                <Text fontSize="$4" fontWeight="700" color={registeredDeviceId ? THEME.success : THEME.warning}>
-                  {registeredDeviceId ? 'Device Registered' : 'Device Not Registered'}
-                </Text>
-              </XStack>
-
-              <Text fontSize="$2" color="$gray10" marginBottom="$1">
-                Your Device ID:
-              </Text>
-              <Text
-                fontSize="$2"
-                fontFamily="$mono"
-                color="$gray12"
-                backgroundColor="#ffffff"
-                padding="$2"
-                borderRadius="$2"
-                style={{ letterSpacing: -0.5 }}
-              >
-                {currentDeviceId}
-              </Text>
-
-              {!registeredDeviceId && (
-                <Text fontSize="$2" color={THEME.warning} marginTop="$2" textAlign="center">
-                  ⚠️ Share this Device ID with your administrator to enable attendance
-                </Text>
-              )}
-
-              {registeredDeviceId && registeredDeviceId === currentDeviceId && (
-                <Text fontSize="$2" color={THEME.success} marginTop="$2" textAlign="center">
-                  ✓ This device is authorized for attendance
-                </Text>
-              )}
-            </YStack>
-          </Card>
-        )}
-
-        {/* Today's Summary */}
+        {/* Today's Summary - Enhanced Design */}
         {todayAttendance?.clock_in_time && (
-          <Card backgroundColor={THEME.cardBg} padding="$4" marginBottom="$4" borderRadius="$4" elevate>
-            <Text fontSize="$5" fontWeight="700" marginBottom="$3" color="$gray12">
+          <Card
+            backgroundColor={THEME.cardBg}
+            padding="$5"
+            marginBottom="$4"
+            borderRadius="$5"
+            borderWidth={1}
+            borderColor="$gray4"
+          >
+            <Text fontSize="$6" fontWeight="700" marginBottom="$4" color={THEME.textPrimary}>
               Today's Summary
             </Text>
 
-            <YStack gap="$3">
-              <XStack justifyContent="space-between">
-                <Text color="$gray10">Clock In:</Text>
-                <Text fontWeight="600" color="$gray12">
+            <YStack gap="$4">
+              <XStack justifyContent="space-between" alignItems="center">
+                <XStack alignItems="center" gap="$2">
+                  <LogIn size={20} color={THEME.success} />
+                  <Text color={THEME.textSecondary} fontSize="$4" fontWeight="500">
+                    Clock In
+                  </Text>
+                </XStack>
+                <Text fontWeight="700" color={THEME.textPrimary} fontSize="$5">
                   {new Date(todayAttendance.clock_in_time).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit'
@@ -594,9 +456,14 @@ export default function AttendanceScreen() {
               </XStack>
 
               {todayAttendance.clock_out_time && (
-                <XStack justifyContent="space-between">
-                  <Text color="$gray10">Clock Out:</Text>
-                  <Text fontWeight="600" color="$gray12">
+                <XStack justifyContent="space-between" alignItems="center">
+                  <XStack alignItems="center" gap="$2">
+                    <LogOut size={20} color={THEME.error} />
+                    <Text color={THEME.textSecondary} fontSize="$4" fontWeight="500">
+                      Clock Out
+                    </Text>
+                  </XStack>
+                  <Text fontWeight="700" color={THEME.textPrimary} fontSize="$5">
                     {new Date(todayAttendance.clock_out_time).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit'
@@ -605,65 +472,115 @@ export default function AttendanceScreen() {
                 </XStack>
               )}
 
-              <XStack justifyContent="space-between">
-                <Text color="$gray10">Duration:</Text>
-                <Text fontWeight="600" color={THEME.primary}>
-                  {getWorkDuration()}
-                </Text>
-              </XStack>
-
-              {location && (
-                <XStack justifyContent="space-between">
-                  <Text color="$gray10">Current Location:</Text>
-                  <XStack alignItems="center" gap="$1">
-                    <MapPin size={16} color={THEME.primary} />
-                    <Text fontWeight="600" color="$gray12" fontSize="$2">
-                      {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
+              <Card backgroundColor={THEME.primary} padding="$3" borderRadius="$3">
+                <XStack justifyContent="space-between" alignItems="center">
+                  <XStack alignItems="center" gap="$2">
+                    <Clock size={20} color="#ffffff" />
+                    <Text color="#ffffff" fontSize="$4" fontWeight="600">
+                      Duration
                     </Text>
                   </XStack>
+                  <Text fontWeight="800" color="#ffffff" fontSize="$6">
+                    {getWorkDuration()}
+                  </Text>
+                </XStack>
+              </Card>
+
+              {location && (
+                <XStack justifyContent="space-between" alignItems="center" paddingTop="$2">
+                  <XStack alignItems="center" gap="$2">
+                    <MapPin size={18} color={THEME.primary} />
+                    <Text color={THEME.textSecondary} fontSize="$3" fontWeight="500">
+                      Location
+                    </Text>
+                  </XStack>
+                  <Text fontWeight="600" color={THEME.textPrimary} fontSize="$3">
+                    {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
+                  </Text>
                 </XStack>
               )}
             </YStack>
           </Card>
         )}
 
-        {/* Action Buttons */}
+        {/* Biometric Info Card */}
+        {biometricAvailable && !isClockedOut && (
+          <Card
+            backgroundColor="rgba(88,163,117,0.1)"
+            borderColor={THEME.primary}
+            borderWidth={1}
+            padding="$4"
+            marginBottom="$4"
+            borderRadius="$4"
+          >
+            <XStack alignItems="center" gap="$3">
+              <Fingerprint size={24} color={THEME.primary} />
+              <YStack flex={1}>
+                <Text fontSize="$4" fontWeight="600" color={THEME.primary}>
+                  Biometric Security Enabled
+                </Text>
+                <Text fontSize="$2" color={THEME.textSecondary} marginTop="$1">
+                  You'll be asked to authenticate before recording attendance
+                </Text>
+              </YStack>
+            </XStack>
+          </Card>
+        )}
+
+        {/* Enhanced Action Buttons */}
         {!isClockedOut && (
           <YStack gap="$3">
             {!isClockedIn ? (
               <Button
                 size="$6"
                 backgroundColor={THEME.primary}
-                color="#ffffff"
+                hoverStyle={{ backgroundColor: THEME.primaryDark }}
+                pressStyle={{ backgroundColor: THEME.primaryDark, scale: 0.98 }}
                 onPress={handleClockIn}
                 disabled={loading || !location}
-                icon={CheckCircle2}
+                borderRadius="$5"
                 fontWeight="700"
+                fontSize="$6"
+                height={64}
+                icon={<LogIn size={24} color="#ffffff" />}
               >
-                {loading ? 'Processing...' : 'Clock In'}
+                <Text color="#ffffff" fontSize="$6" fontWeight="700">
+                  {loading ? 'Processing...' : 'Clock In'}
+                </Text>
               </Button>
             ) : (
               <Button
                 size="$6"
                 backgroundColor={THEME.error}
-                color="#ffffff"
+                hoverStyle={{ backgroundColor: '#dc2626' }}
+                pressStyle={{ backgroundColor: '#dc2626', scale: 0.98 }}
                 onPress={handleClockOut}
                 disabled={loading || !location}
-                icon={XCircle}
+                borderRadius="$5"
                 fontWeight="700"
+                fontSize="$6"
+                height={64}
+                icon={<LogOut size={24} color="#ffffff" />}
               >
-                {loading ? 'Processing...' : 'Clock Out'}
+                <Text color="#ffffff" fontSize="$6" fontWeight="700">
+                  {loading ? 'Processing...' : 'Clock Out'}
+                </Text>
               </Button>
             )}
 
             {!location && (
-              <Text textAlign="center" color={THEME.warning} fontSize="$3">
-                Waiting for GPS location...
-              </Text>
+              <Card backgroundColor={THEME.warning} padding="$3" borderRadius="$4">
+                <XStack alignItems="center" justifyContent="center" gap="$2">
+                  <MapPin size={16} color="#ffffff" />
+                  <Text color="#ffffff" fontSize="$3" fontWeight="600">
+                    Waiting for GPS location...
+                  </Text>
+                </XStack>
+              </Card>
             )}
 
             {!isOnline && (
-              <Card backgroundColor={THEME.warning} padding="$3" borderRadius="$3">
+              <Card backgroundColor={THEME.warning} padding="$3" borderRadius="$4">
                 <XStack alignItems="center" gap="$2" justifyContent="center">
                   <WifiOff size={16} color="#ffffff" />
                   <Text color="#ffffff" fontSize="$3" fontWeight="600">
@@ -675,18 +592,6 @@ export default function AttendanceScreen() {
           </YStack>
         )}
       </ScrollView>
-
-      {/* PIN Verification Dialog */}
-      <PinDialog
-        visible={showPinDialog}
-        title={pinAction === 'clock_in' ? 'Enter PIN to Clock In' : 'Enter PIN to Clock Out'}
-        onConfirm={handlePinVerify}
-        onCancel={() => {
-          setShowPinDialog(false);
-          setPinAction(null);
-        }}
-        correctPin={userPin || undefined}
-      />
     </YStack>
   );
 }
