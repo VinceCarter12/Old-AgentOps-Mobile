@@ -1,39 +1,54 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "AgentOps Mobile",
+    "slug": "agentops-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "icon": "./assets/icons/oracle-icon-app.png",
+    "scheme": "agentops",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "owner": "your-expo-username",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.agentops.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "AgentOps needs access to your camera to capture photos of deliveries, collections, and store locations.",
+        "NSLocationWhenInUseUsageDescription": "AgentOps needs your location to verify delivery and collection locations.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "AgentOps needs your location to track delivery and collection activities.",
+        "NSPhotoLibraryUsageDescription": "AgentOps needs access to your photo library to upload images."
+      }
     },
     "android": {
+      "package": "com.agentops.mobile",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/icons/oracle-icon-app.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "navigationBar": {
         "visible": "leanback"
-      }
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/icons/oracle-icon-app.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/icons/oracle-icon-app.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",

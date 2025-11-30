@@ -306,7 +306,9 @@ export default function SurveyorDashboardScreen() {
 
 const styles = StyleSheet.create({
   actionItem: {
-    width: '25%',
+    width: '33.33%',
+    minWidth: 90,
+    maxWidth: 120,
     padding: 8,
     alignItems: 'center',
   },

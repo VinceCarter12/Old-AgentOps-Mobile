@@ -4,6 +4,7 @@ import { YStack, XStack, Text, Button, Spinner } from 'tamagui';
 import { Truck, Package, Clock, CheckCircle, XCircle, MapPin, Calendar } from '@tamagui/lucide-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../lib/supabase';
 import { format } from 'date-fns';
 
@@ -26,6 +27,7 @@ interface DeliveryOrder {
 
 export default function DeliveryDashboard() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [orders, setOrders] = useState<DeliveryOrder[]>([]);
@@ -143,7 +145,7 @@ export default function DeliveryDashboard() {
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <YStack paddingTop="$12" paddingBottom="$5" paddingHorizontal="$4">
+        <YStack paddingTop={insets.top + 20} paddingBottom="$5" paddingHorizontal="$4">
           <XStack alignItems="center" gap="$3" marginBottom="$4">
             <Truck size={32} color="white" />
             <YStack>
