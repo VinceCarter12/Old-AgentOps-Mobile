@@ -33,6 +33,7 @@
     "@tamagui/switch": "^1.138.5",
     "@tamagui/text": "^1.138.5",
     "base64-arraybuffer": "^1.0.2",
+    "date-fns": "^4.1.0",
     "expo": "~54.0.25",
     "expo-camera": "~17.0.9",
     "expo-constants": "~18.0.10",

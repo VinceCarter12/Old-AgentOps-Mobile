@@ -14,7 +14,8 @@ import {
   Clock,
   DollarSign,
   Store,
-  Receipt
+  Receipt,
+  Truck
 } from '@tamagui/lucide-icons';
 import { supabase } from '../lib/supabase';
 
@@ -131,6 +132,8 @@ export default function SurveyorDashboardScreen() {
       router.push('/collector/collect');
     } else if (screen === 'TodayCollections') {
       router.push('/collector/history');
+    } else if (screen === 'Deliveries') {
+      router.push('/delivery');
     }
     // Add other navigation handlers as needed
   };
@@ -268,6 +271,17 @@ export default function SurveyorDashboardScreen() {
                     icon={Receipt}
                     label="Today's Collections"
                     onPress={() => navigate('TodayCollections')}
+                  />
+                </>
+              )}
+
+              {/* Delivery modules */}
+              {welcomeMsg.role === 'delivery' && (
+                <>
+                  <ActionItem
+                    icon={Truck}
+                    label="My Deliveries"
+                    onPress={() => navigate('Deliveries')}
                   />
                 </>
               )}

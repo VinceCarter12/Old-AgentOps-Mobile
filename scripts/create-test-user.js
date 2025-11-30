@@ -162,6 +162,7 @@ async function createTestUser(userData) {
       const { error: updateError } = await supabase
         .from('profiles')
         .update({
+          email: userData.email,
           role: userData.role,
           full_name: userData.full_name,
           assigned_territory: userData.assigned_territory,
@@ -178,6 +179,7 @@ async function createTestUser(userData) {
 
       const { error: profileError } = await supabase.from('profiles').insert({
         id: authData.user.id,
+        email: userData.email,
         role: userData.role,
         full_name: userData.full_name,
         assigned_territory: userData.assigned_territory,
