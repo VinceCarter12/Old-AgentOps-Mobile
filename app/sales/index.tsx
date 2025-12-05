@@ -3,11 +3,13 @@ import { View, FlatList, TouchableOpacity, RefreshControl, Alert, StyleSheet } f
 import { Text, YStack, XStack, Spinner } from 'tamagui';
 import { supabase } from '../../lib/supabase';
 import { useRouter } from 'expo-router';
-import { Package, MapPin, Calendar, CheckCircle, ChevronRight, Store, Clock } from '@tamagui/lucide-icons';
+import { Package, MapPin, Calendar, CheckCircle, ChevronRight, Store, Clock, Plus, Users, TrendingUp, Building2, ClipboardList } from '@tamagui/lucide-icons';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+type StoreCategory = 'PROSPECT' | 'NEW' | 'EXISTING';
 
 interface AssignedStore {
   id: string;
@@ -20,6 +22,8 @@ interface AssignedStore {
     city: string | null;
     gps_latitude: number;
     gps_longitude: number;
+    store_category: StoreCategory;
+    first_purchase_date: string | null;
   };
   today_visit: {
     id: string;
@@ -33,6 +37,7 @@ export default function SalesHomeScreen() {
   const [assignments, setAssignments] = useState<AssignedStore[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<StoreCategory>('PROSPECT');
 
   const requestLocationPermission = useCallback(async () => {
     const { status } = await Location.requestForegroundPermissionsAsync();
@@ -76,7 +81,9 @@ export default function SalesHomeScreen() {
             address,
             city,
             gps_latitude,
-            gps_longitude
+            gps_longitude,
+            store_category,
+            first_purchase_date
           ),
           today_visit:sales_visits!assignment_id (
             id,
@@ -134,10 +141,10 @@ export default function SalesHomeScreen() {
 
   const getVisitStatus = (assignment: AssignedStore) => {
     if (!assignment.today_visit) {
-      return { text: 'Pending', color: '#f59e0b', bgColor: '#fef3c7', icon: Clock };
+      return { text: 'Not Visited', color: '#f59e0b', bgColor: '#fef3c7', icon: Clock };
     }
     if (assignment.today_visit.status === 'COMPLETED') {
-      return { text: 'Completed', color: '#2b805c', bgColor: '#dcfce7', icon: CheckCircle };
+      return { text: 'Visited Today', color: '#2b805c', bgColor: '#dcfce7', icon: CheckCircle };
     }
     return { text: 'In Progress', color: '#2b805c', bgColor: '#dcfce7', icon: Package };
   };
@@ -145,10 +152,22 @@ export default function SalesHomeScreen() {
   const completedCount = assignments.filter(a => a.today_visit?.status === 'COMPLETED').length;
   const pendingCount = assignments.filter(a => !a.today_visit).length;
 
+  // Filter assignments by selected category
+  const filteredAssignments = assignments.filter(
+    a => a.store.store_category === selectedCategory
+  );
+
+  // Category counts
+  const prospectCount = assignments.filter(a => a.store.store_category === 'PROSPECT').length;
+  const newCount = assignments.filter(a => a.store.store_category === 'NEW').length;
+  const existingCount = assignments.filter(a => a.store.store_category === 'EXISTING').length;
+
   const StoreCard = ({ item }: { item: AssignedStore }) => {
     const visitStatus = getVisitStatus(item);
     const StatusIcon = visitStatus.icon;
     const isCompleted = item.today_visit?.status === 'COMPLETED';
+    const categoryInfo = getCategoryInfo(item.store.store_category);
+    const CategoryIcon = categoryInfo.icon;
 
     return (
       <TouchableOpacity
@@ -164,23 +183,23 @@ export default function SalesHomeScreen() {
           isCompleted && styles.cardContentCompleted
         ]}>
           {/* Status indicator bar */}
-          <View style={[styles.statusBar, { backgroundColor: visitStatus.color }]} />
-          
+          <View style={[styles.statusBar, { backgroundColor: categoryInfo.color }]} />
+
           <View style={styles.cardInner}>
             {/* Header */}
             <XStack justifyContent="space-between" alignItems="flex-start">
               <XStack alignItems="center" gap="$3" flex={1}>
                 <View style={[
                   styles.storeIcon,
-                  { backgroundColor: isCompleted ? '#2b805c' : '#2b805c' }
+                  { backgroundColor: categoryInfo.color }
                 ]}>
-                  <Store size={22} color="white" />
+                  <CategoryIcon size={22} color="white" />
                 </View>
                 <YStack flex={1}>
-                  <Text 
-                    fontSize={17} 
-                    fontWeight="700" 
-                    color="#1e293b" 
+                  <Text
+                    fontSize={17}
+                    fontWeight="700"
+                    color="#1e293b"
                     numberOfLines={1}
                   >
                     {item.store.store_name}
@@ -194,12 +213,19 @@ export default function SalesHomeScreen() {
                 </YStack>
               </XStack>
 
-              <View style={[styles.statusBadge, { backgroundColor: visitStatus.bgColor }]}>
-                <StatusIcon size={14} color={visitStatus.color} />
-                <Text fontSize={12} fontWeight="700" color={visitStatus.color}>
-                  {visitStatus.text}
-                </Text>
-              </View>
+              <YStack gap="$1.5" alignItems="flex-end">
+                <View style={[styles.statusBadge, { backgroundColor: categoryInfo.bgColor }]}>
+                  <Text fontSize={11} fontWeight="700" color={categoryInfo.color}>
+                    {categoryInfo.label}
+                  </Text>
+                </View>
+                <View style={[styles.statusBadge, { backgroundColor: visitStatus.bgColor }]}>
+                  <StatusIcon size={12} color={visitStatus.color} />
+                  <Text fontSize={11} fontWeight="700" color={visitStatus.color}>
+                    {visitStatus.text}
+                  </Text>
+                </View>
+              </YStack>
             </XStack>
 
             {/* Address */}
@@ -221,9 +247,9 @@ export default function SalesHomeScreen() {
             )}
 
             {/* Footer */}
-            <XStack 
-              justifyContent="space-between" 
-              alignItems="center" 
+            <XStack
+              justifyContent="space-between"
+              alignItems="center"
               marginTop="$3"
               paddingTop="$3"
               borderTopWidth={1}
@@ -232,7 +258,7 @@ export default function SalesHomeScreen() {
               <XStack alignItems="center" gap="$1.5">
                 <Calendar size={14} color="#94a3b8" />
                 <Text fontSize={13} color="#94a3b8">
-                  {new Date(item.assigned_at).toLocaleDateString('en-US', {
+                  Assigned: {new Date(item.assigned_at).toLocaleDateString('en-US', {
                     month: 'short',
                     day: 'numeric'
                   })}
@@ -241,11 +267,25 @@ export default function SalesHomeScreen() {
 
               <XStack alignItems="center" gap="$1">
                 <Text fontSize={14} fontWeight="600" color="#2b805c">
-                  {isCompleted ? 'View' : 'Start Visit'}
+                  {isCompleted ? 'View Details' : 'Start Visit'}
                 </Text>
                 <ChevronRight size={18} color="#2b805c" />
               </XStack>
             </XStack>
+
+            {/* Daily Reset Notice */}
+            {isCompleted && (
+              <View style={{
+                backgroundColor: '#f0fdf4',
+                padding: 8,
+                borderRadius: 8,
+                marginTop: 8,
+              }}>
+                <Text fontSize={11} color="#166534" textAlign="center">
+                  Can visit again tomorrow after 12:00 AM
+                </Text>
+              </View>
+            )}
           </View>
         </View>
       </TouchableOpacity>
@@ -261,8 +301,19 @@ export default function SalesHomeScreen() {
     );
   }
 
+  const getCategoryInfo = (category: StoreCategory) => {
+    switch (category) {
+      case 'PROSPECT':
+        return { label: 'Prospects', icon: Users, color: '#3b82f6', bgColor: '#dbeafe' };
+      case 'NEW':
+        return { label: 'New', icon: TrendingUp, color: '#10b981', bgColor: '#d1fae5' };
+      case 'EXISTING':
+        return { label: 'Existing', icon: Building2, color: '#8b5cf6', bgColor: '#ede9fe' };
+    }
+  };
+
   return (
-    <YStack flex={1} backgroundColor="#f8fafc">
+    <YStack flex={1} backgroundColor="#f8fafc" position="relative">
       {/* Header */}
       <LinearGradient
         colors={['#1e5c44', '#2b805c']}
@@ -270,76 +321,82 @@ export default function SalesHomeScreen() {
         end={{ x: 1, y: 1 }}
         style={[styles.header, { paddingTop: insets.top + 20 }]}
       >
-        <YStack gap="$1">
-          <Text fontSize={28} fontWeight="800" color="white">
-            My Stores
-          </Text>
-          <Text fontSize={15} color="white" opacity={0.9}>
-            {assignments.length} {assignments.length === 1 ? 'store' : 'stores'} assigned to you
-          </Text>
-        </YStack>
+        <XStack justifyContent="space-between" alignItems="flex-start">
+          <YStack gap="$1">
+            <Text fontSize={28} fontWeight="800" color="white">
+              My Stores
+            </Text>
+            <Text fontSize={15} color="white" opacity={0.9}>
+              {assignments.length} {assignments.length === 1 ? 'store' : 'stores'} assigned to you
+            </Text>
+          </YStack>
 
-        {/* Stats Row */}
-        <XStack gap="$3" marginTop="$5">
-          <View style={styles.statCard}>
-            <XStack alignItems="center" gap="$2">
-              <View style={[styles.statIcon, { backgroundColor: 'rgba(43, 128, 92, 0.2)' }]}>
-                <CheckCircle size={18} color="#4ade80" />
-              </View>
-              <YStack>
-                <Text fontSize={22} fontWeight="800" color="white">
-                  {completedCount}
-                </Text>
-                <Text fontSize={12} color="white" opacity={0.8}>
-                  Completed
-                </Text>
-              </YStack>
-            </XStack>
-          </View>
+          {/* Activities Button */}
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/sales/activities');
+            }}
+            style={styles.activitiesButton}
+            activeOpacity={0.8}
+          >
+            <ClipboardList size={20} color="white" />
+            <Text fontSize={13} fontWeight="700" color="white">
+              Activities
+            </Text>
+          </TouchableOpacity>
+        </XStack>
 
-          <View style={styles.statCard}>
-            <XStack alignItems="center" gap="$2">
-              <View style={[styles.statIcon, { backgroundColor: 'rgba(245, 158, 11, 0.2)' }]}>
-                <Clock size={18} color="#fbbf24" />
-              </View>
-              <YStack>
-                <Text fontSize={22} fontWeight="800" color="white">
-                  {pendingCount}
-                </Text>
-                <Text fontSize={12} color="white" opacity={0.8}>
-                  Pending
-                </Text>
-              </YStack>
-            </XStack>
-          </View>
+        {/* Category Tabs */}
+        <XStack gap="$2" marginTop="$5">
+          {(['PROSPECT', 'NEW', 'EXISTING'] as StoreCategory[]).map((category) => {
+            const categoryInfo = getCategoryInfo(category);
+            const CategoryIcon = categoryInfo.icon;
+            const isSelected = selectedCategory === category;
+            const count = category === 'PROSPECT' ? prospectCount : category === 'NEW' ? newCount : existingCount;
 
-          <View style={styles.statCard}>
-            <XStack alignItems="center" gap="$2">
-              <View style={[styles.statIcon, { backgroundColor: 'rgba(255, 255, 255, 0.2)' }]}>
-                <Store size={18} color="white" />
-              </View>
-              <YStack>
-                <Text fontSize={22} fontWeight="800" color="white">
-                  {assignments.length}
-                </Text>
-                <Text fontSize={12} color="white" opacity={0.8}>
-                  Total
-                </Text>
-              </YStack>
-            </XStack>
-          </View>
+            return (
+              <TouchableOpacity
+                key={category}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedCategory(category);
+                }}
+                style={[
+                  styles.categoryTab,
+                  isSelected && styles.categoryTabActive
+                ]}
+                activeOpacity={0.7}
+              >
+                <View style={[
+                  styles.categoryIconContainer,
+                  { backgroundColor: isSelected ? 'white' : 'rgba(255, 255, 255, 0.2)' }
+                ]}>
+                  <CategoryIcon size={16} color={isSelected ? categoryInfo.color : 'white'} />
+                </View>
+                <YStack>
+                  <Text fontSize={18} fontWeight="800" color="white">
+                    {count}
+                  </Text>
+                  <Text fontSize={11} color="white" opacity={isSelected ? 1 : 0.8}>
+                    {categoryInfo.label}
+                  </Text>
+                </YStack>
+              </TouchableOpacity>
+            );
+          })}
         </XStack>
       </LinearGradient>
 
       {/* Store List */}
       <FlatList
-        data={assignments}
+        data={filteredAssignments}
         renderItem={({ item }) => <StoreCard item={item} />}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl 
-            refreshing={refreshing} 
+          <RefreshControl
+            refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor="#2b805c"
           />
@@ -351,15 +408,37 @@ export default function SalesHomeScreen() {
               <Package size={40} color="#2b805c" />
             </View>
             <Text fontSize={20} fontWeight="700" color="#1e293b" marginTop="$4">
-              No Stores Assigned
+              No {getCategoryInfo(selectedCategory).label} Stores
             </Text>
             <Text fontSize={15} color="#64748b" textAlign="center" marginTop="$2">
-              You don&apos;t have any store assignments yet.{'\n'}
-              Contact your admin to get started.
+              {selectedCategory === 'PROSPECT'
+                ? 'Start courting stores and add them as prospects.'
+                : selectedCategory === 'NEW'
+                  ? 'When prospects make their first purchase, they will appear here.'
+                  : 'After 1 year, new customers will move to existing customers.'}
             </Text>
           </View>
         }
       />
+
+      {/* Floating Action Button - Only show in PROSPECT view */}
+      {selectedCategory === 'PROSPECT' && (
+        <View style={[styles.fabContainer, { bottom: insets.bottom + 20 }]}>
+          <TouchableOpacity
+            style={styles.fab}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              router.push('/survey/add');
+            }}
+            activeOpacity={0.8}
+          >
+            <Plus size={28} color="white" />
+            <Text fontSize={16} fontWeight="700" color="white">
+              Add Prospect
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </YStack>
   );
 }
@@ -368,6 +447,38 @@ const styles = StyleSheet.create({
   header: {
     paddingBottom: 24,
     paddingHorizontal: 20,
+  },
+  activitiesButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  categoryTab: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 14,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  categoryTabActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.4)',
+  },
+  categoryIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   statCard: {
     flex: 1,
@@ -449,5 +560,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#ecfdf5',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  fabContainer: {
+    position: 'absolute',
+    right: 20,
+    zIndex: 1000,
+  },
+  fab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#2b805c',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 50,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
   },
 });

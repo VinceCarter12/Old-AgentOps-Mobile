@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-export default function AttendanceLayout() {
+export default function ShiftHoursLayout() {
   return (
     <Stack>
       <Stack.Screen name="index" options={{ headerShown: false }} />

@@ -48,7 +48,7 @@ interface AttendanceRecord {
   selfie_url?: string;
 }
 
-export default function AttendanceScreen() {
+export default function ShiftHoursScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -104,7 +104,7 @@ export default function AttendanceScreen() {
       if (locationStatus !== 'granted') {
         Alert.alert(
           'Permissions Required',
-          'Please enable Location permissions for attendance tracking.'
+          'Please enable Location permissions for shift hours tracking.'
         );
       }
     } catch (error) {
@@ -159,7 +159,7 @@ export default function AttendanceScreen() {
       }
 
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Authenticate to record attendance',
+        promptMessage: 'Authenticate to record shift hours',
         fallbackLabel: 'Use Passcode',
         disableDeviceFallback: false,
       });
@@ -330,7 +330,7 @@ export default function AttendanceScreen() {
     return (
       <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
         <Spinner size="large" color={THEME.primary} />
-        <Text marginTop="$4" color={THEME.textSecondary} fontSize="$5">Loading attendance...</Text>
+        <Text marginTop="$4" color={THEME.textSecondary} fontSize="$5">Loading shift hours...</Text>
       </YStack>
     );
   }
@@ -354,7 +354,7 @@ export default function AttendanceScreen() {
             <ChevronLeft size={28} color="#ffffff" />
           </TouchableOpacity>
           <Text color="#ffffff" fontSize="$7" fontWeight="700">
-            Attendance
+            Shift Hours
           </Text>
           <XStack alignItems="center" gap="$2">
             {isOnline ? (
@@ -520,7 +520,7 @@ export default function AttendanceScreen() {
                   Biometric Security Enabled
                 </Text>
                 <Text fontSize="$2" color={THEME.textSecondary} marginTop="$1">
-                  You'll be asked to authenticate before recording attendance
+                  You'll be asked to authenticate before recording shift hours
                 </Text>
               </YStack>
             </XStack>

@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   TouchableWithoutFeedback,
   Keyboard,
   ScrollView,
+  TextInput,
 } from 'react-native';
 import {
   Input,
@@ -13,7 +14,6 @@ import {
   YStack,
   XStack,
   Spinner,
-  Separator
 } from 'tamagui';
 import {
   Rocket,
@@ -36,10 +36,30 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   // Focus states for styling animation logic
   const [emailFocus, setEmailFocus] = useState(false);
   const [passFocus, setPassFocus] = useState(false);
+  const emailRef = useRef<TextInput | null>(null);
+  const passwordRef = useRef<TextInput | null>(null);
+
+  useEffect(() => {
+    // Smoothly react to keyboard visibility for layout tweaks
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => setKeyboardVisible(true)
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboardVisible(false)
+    );
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     // Check if user is already logged in
@@ -89,17 +109,28 @@ export default function LoginScreen() {
     >
         <StatusBar style="light" />
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
         >
           <ScrollView
-            contentContainerStyle={{ flexGrow: 1 }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingBottom: keyboardVisible ? 160 : 120,
+            }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
             <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-              <YStack flex={1} justifyContent="center" alignItems="center" padding="$5" minHeight="100%">
+              <YStack
+                flex={1}
+                justifyContent={keyboardVisible ? 'flex-start' : 'center'}
+                alignItems="center"
+                padding="$5"
+                paddingTop={keyboardVisible ? '$8' : '$5'}
+                minHeight="100%"
+                gap={keyboardVisible ? '$4' : '$6'}
+              >
 
               {/* Animated Background Elements */}
               <YStack
@@ -109,7 +140,7 @@ export default function LoginScreen() {
                 width={400}
                 height={400}
                 borderRadius={200}
-                opacity={0.15}
+                opacity={keyboardVisible ? 0.08 : 0.15}
               >
                 <LinearGradient
                   colors={['#58a375', '#3a9970', 'transparent']}
@@ -125,7 +156,7 @@ export default function LoginScreen() {
                 width={500}
                 height={500}
                 borderRadius={250}
-                opacity={0.1}
+                opacity={keyboardVisible ? 0.04 : 0.1}
               >
                 <LinearGradient
                   colors={['#2b805c', '#58a375', 'transparent']}
@@ -142,11 +173,11 @@ export default function LoginScreen() {
                 gap="$5"
               >
                 {/* Logo & Header Section */}
-                <YStack alignItems="center" gap="$4" marginBottom="$2">
+                <YStack alignItems="center" gap="$3" marginBottom="$2">
                   <YStack
-                    width={100}
-                    height={100}
-                    borderRadius={30}
+                    width={keyboardVisible ? 80 : 100}
+                    height={keyboardVisible ? 80 : 100}
+                    borderRadius={24}
                     overflow="hidden"
                     borderWidth={3}
                     borderColor="rgba(88, 163, 117, 0.3)"
@@ -157,7 +188,7 @@ export default function LoginScreen() {
                       end={{ x: 1, y: 1 }}
                       style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}
                     >
-                      <Rocket size={50} color="white" />
+                      <Rocket size={keyboardVisible ? 38 : 50} color="white" />
                     </LinearGradient>
                   </YStack>
                   <YStack alignItems="center" gap="$2">
@@ -180,6 +211,10 @@ export default function LoginScreen() {
                   gap="$5"
                   style={{
                     backdropFilter: 'blur(20px)',
+                    shadowColor: '#000',
+                    shadowOpacity: 0.18,
+                    shadowRadius: 12,
+                    shadowOffset: { width: 0, height: 8 },
                   }}
                 >
                   {/* Email Input Group */}
@@ -207,6 +242,10 @@ export default function LoginScreen() {
                         onChangeText={(t) => { setEmail(t); setErrorMsg(''); }}
                         onFocus={() => setEmailFocus(true)}
                         onBlur={() => setEmailFocus(false)}
+                        returnKeyType="next"
+                        ref={emailRef}
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => passwordRef.current?.focus()}
                         autoCapitalize="none"
                         keyboardType="email-address"
                         paddingVertical="$4"
@@ -243,6 +282,9 @@ export default function LoginScreen() {
                         onFocus={() => setPassFocus(true)}
                         onBlur={() => setPassFocus(false)}
                         secureTextEntry={!showPassword}
+                        ref={passwordRef}
+                        returnKeyType="done"
+                        onSubmitEditing={handleLogin}
                         paddingVertical="$4"
                         fontSize="$5"
                         fontWeight="500"
@@ -315,31 +357,35 @@ export default function LoginScreen() {
                 </YStack>
 
                 {/* Help Section */}
-                <YStack
-                  alignItems="center"
-                  gap="$2.5"
-                  padding="$4"
-                  backgroundColor="rgba(255, 255, 255, 0.03)"
-                  borderRadius="$5"
-                  borderWidth={1}
-                  borderColor="rgba(255, 255, 255, 0.08)"
-                >
-                  <Text fontSize="$4" color="rgba(255,255,255,0.6)" textAlign="center" lineHeight={22} fontWeight="600">
-                    Need help logging in?
-                  </Text>
-                  <Text fontSize="$5" color="#58a375" fontWeight="900" letterSpacing={0.5}>
-                    Contact IT Support
-                  </Text>
-                </YStack>
+                {!keyboardVisible && (
+                  <YStack
+                    alignItems="center"
+                    gap="$2.5"
+                    padding="$4"
+                    backgroundColor="rgba(255, 255, 255, 0.03)"
+                    borderRadius="$5"
+                    borderWidth={1}
+                    borderColor="rgba(255, 255, 255, 0.08)"
+                  >
+                    <Text fontSize="$4" color="rgba(255,255,255,0.6)" textAlign="center" lineHeight={22} fontWeight="600">
+                      Need help logging in?
+                    </Text>
+                    <Text fontSize="$5" color="#58a375" fontWeight="900" letterSpacing={0.5}>
+                      Contact IT Support
+                    </Text>
+                  </YStack>
+                )}
               </YStack>
 
               {/* Footer */}
-              <YStack alignItems="center" marginTop="$5" gap="$3">
-                <YStack height={1} width={100} backgroundColor="rgba(255, 255, 255, 0.1)" />
-                <Text color="rgba(255,255,255,0.5)" fontSize="$3" letterSpacing={1} fontWeight="600">
-                  FIELD SALES SYSTEM v1.0
-                </Text>
-              </YStack>
+              {!keyboardVisible && (
+                <YStack alignItems="center" marginTop="$5" gap="$3">
+                  <YStack height={1} width={100} backgroundColor="rgba(255, 255, 255, 0.1)" />
+                  <Text color="rgba(255,255,255,0.5)" fontSize="$3" letterSpacing={1} fontWeight="600">
+                    FIELD SALES SYSTEM v1.0
+                  </Text>
+                </YStack>
+              )}
             </YStack>
             </TouchableWithoutFeedback>
           </ScrollView>

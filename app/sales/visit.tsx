@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { ScrollView, Alert, Image, TouchableOpacity, TextInput, StyleSheet, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Text, YStack, XStack, Button, Card, Spinner } from 'tamagui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Camera, MapPin, CheckCircle, AlertCircle, ArrowLeft, Navigation, User, Phone, FileText, WifiOff, Cloud } from '@tamagui/lucide-icons';
+import { Camera, MapPin, CheckCircle, AlertCircle, ArrowLeft, Navigation, User, Phone, FileText, WifiOff, Cloud, Clock } from '@tamagui/lucide-icons';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -12,6 +12,19 @@ import { supabase } from '../../lib/supabase';
 import { offlineSyncService } from '../../lib/offlineSync';
 
 const MAX_DISTANCE_METERS = 100;
+
+// Helper function to get time until midnight
+const getTimeUntilMidnight = () => {
+  const now = new Date();
+  const tomorrow = new Date(now);
+  tomorrow.setHours(24, 0, 0, 0); // Set to midnight of next day
+  const diff = tomorrow.getTime() - now.getTime();
+
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+  return { hours, minutes, totalMs: diff };
+};
 
 export default function SalesVisitScreen() {
   const router = useRouter();
@@ -40,11 +53,21 @@ export default function SalesVisitScreen() {
   const [loading, setLoading] = useState(false);
   const [visitSubmitted, setVisitSubmitted] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [timeUntilNextVisit, setTimeUntilNextVisit] = useState(getTimeUntilMidnight());
 
   useEffect(() => {
     requestLocationPermission();
     checkOnlineStatus();
-  }, []);
+
+    // Update countdown every minute if visit already completed
+    if (hasVisit || visitSubmitted) {
+      const interval = setInterval(() => {
+        setTimeUntilNextVisit(getTimeUntilMidnight());
+      }, 60000); // Update every minute
+
+      return () => clearInterval(interval);
+    }
+  }, [hasVisit, visitSubmitted]);
 
   const checkOnlineStatus = async () => {
     const online = await offlineSyncService.isOnline();
@@ -381,8 +404,14 @@ export default function SalesVisitScreen() {
                   <Text fontSize={17} fontWeight="700" color="#166534">
                     Visit Completed Today
                   </Text>
-                  <Text fontSize={14} color="#166534" opacity={0.8} marginTop="$1">
-                    You can submit a new visit tomorrow after 12:00 AM
+                  <XStack alignItems="center" gap="$2" marginTop="$2">
+                    <Clock size={16} color="#166534" />
+                    <Text fontSize={14} color="#166534" opacity={0.9} fontWeight="600">
+                      Next visit available in: {timeUntilNextVisit.hours}h {timeUntilNextVisit.minutes}m
+                    </Text>
+                  </XStack>
+                  <Text fontSize={13} color="#166534" opacity={0.7} marginTop="$1">
+                    You can visit this store again after 12:00 AM tomorrow
                   </Text>
                 </YStack>
               </XStack>

@@ -14,7 +14,7 @@ import {
   Modal,
   FlatList,
 } from 'react-native';
-import { Input, Button, Text, YStack, XStack } from 'tamagui';
+import { Input, Text, YStack, XStack } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, Stack } from 'expo-router';
 import * as Location from 'expo-location';
@@ -24,6 +24,7 @@ import { supabase } from '../../lib/supabase';
 import { StoreInsert } from '../../lib/types';
 import { decode } from 'base64-arraybuffer';
 import * as FileSystem from 'expo-file-system/legacy';
+import { offlineSyncService } from '../../lib/offlineSync';
 import {
   MapPin,
   Camera,
@@ -190,6 +191,8 @@ export default function AddSurveyScreen() {
   const rotateAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    // Initialize offline sync service (SQLite) once
+    offlineSyncService.initialize();
     requestPermissions();
     checkNetworkStatus();
 
@@ -442,6 +445,7 @@ export default function AddSurveyScreen() {
         gps_latitude: location!.coords.latitude,
         gps_longitude: location!.coords.longitude,
         is_platinum_client: isPlatinum,
+        store_category: 'PROSPECT', // New stores start as prospects
         captured_at: new Date().toISOString(),
         is_offline_entry: !isOnline,
         created_by: session.user.id,
@@ -517,11 +521,38 @@ export default function AddSurveyScreen() {
           },
         ]);
       } else {
-        Alert.alert(
-          'Offline Mode',
-          'You are currently offline. Offline storage will be implemented in a future update. Please connect to the internet to submit surveys.',
-          [{ text: 'OK' }]
-        );
+        // Queue survey to SQLite for later sync
+        try {
+          await offlineSyncService.queueSurvey({
+            timestamp: Date.now(),
+            surveyor_id: session.user.id,
+            store_name: payload.store_name,
+            address: payload.address,
+            city: payload.city,
+            province: payload.province,
+            landmark: payload.landmark || null,
+            gps_latitude: payload.gps_latitude,
+            gps_longitude: payload.gps_longitude,
+            contact_person: payload.contact_person || null,
+            contact_number: payload.contact_number || null,
+            remarks: payload.remarks || null,
+            store_photo_base64: imageBase64 || null,
+            store_category: 'PROSPECT', // New stores start as prospects
+            status: 'ACTIVE',
+          });
+
+          Alert.alert(
+            'Saved Offline',
+            'Survey stored locally and will auto-sync when you regain internet.',
+            [{ text: 'OK', onPress: () => router.back() }]
+          );
+        } catch (queueError: any) {
+          console.error('Offline queue error:', queueError);
+          Alert.alert(
+            'Offline Error',
+            queueError?.message || 'Failed to save offline. Please try again.'
+          );
+        }
       }
     } catch (error: any) {
       console.error('Submission Error:', error);

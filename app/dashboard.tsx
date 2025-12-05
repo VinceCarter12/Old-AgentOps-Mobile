@@ -18,6 +18,8 @@ import {
   Truck
 } from '@tamagui/lucide-icons';
 import { supabase } from '../lib/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
 
 // --- Constants & Theming ---
 const THEME = {
@@ -32,35 +34,113 @@ const THEME = {
 };
 
 // --- Reusable Component: Dashboard Action Item ---
-const ActionItem = ({ icon: Icon, label, onPress }: { icon: any; label: string; onPress: () => void }) => (
-  <TouchableOpacity onPress={onPress} style={styles.actionItem}>
-    <YStack alignItems="center" gap="$2">
-      <YStack
-        backgroundColor={THEME.iconBg}
-        borderRadius="$6"
-        width={64}
-        height={64}
-        justifyContent="center"
-        alignItems="center"
-      >
-        <Icon size={32} color={THEME.primary} />
+const ActionItem = ({
+  icon: Icon,
+  label,
+  onPress,
+  badge,
+}: {
+  icon: React.ComponentType<{ size?: number; color?: string }>;
+  label: string;
+  onPress: () => void;
+  badge?: number;
+}) => {
+  const showBadge = typeof badge === 'number' && badge > 0;
+
+  return (
+    <TouchableOpacity onPress={onPress} style={styles.actionItem}>
+      <YStack alignItems="center" gap="$2">
+        <YStack
+          backgroundColor={THEME.iconBg}
+          borderRadius="$6"
+          width={64}
+          height={64}
+          justifyContent="center"
+          alignItems="center"
+          position="relative"
+        >
+          <Icon size={32} color={THEME.primary} />
+          {showBadge ? (
+            <XStack
+              position="absolute"
+              top={6}
+              right={6}
+              backgroundColor="#ef4444"
+              borderRadius={10}
+              minWidth={20}
+              height={20}
+              alignItems="center"
+              justifyContent="center"
+              paddingHorizontal={6}
+            >
+              <Text color="white" fontSize="$2" fontWeight="700">
+                {badge && badge > 9 ? '9+' : badge}
+              </Text>
+            </XStack>
+          ) : null}
+        </YStack>
+        <Text fontSize="$3" fontWeight="500" textAlign="center" color="$gray12">
+          {label}
+        </Text>
       </YStack>
-      <Text fontSize="$3" fontWeight="500" textAlign="center" color="$gray12">
-        {label}
-      </Text>
-    </YStack>
-  </TouchableOpacity>
-);
+    </TouchableOpacity>
+  );
+};
 
 export default function SurveyorDashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [announcementCount, setAnnouncementCount] = useState<number>(0);
 
   useEffect(() => {
     fetchUserProfile();
+    subscribeToAnnouncements();
   }, []);
+
+  const subscribeToAnnouncements = async () => {
+    try {
+      await refreshAnnouncementCount();
+
+      // Real-time subscription
+      supabase
+        .channel('announcements-feed')
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'announcements' },
+          async (payload) => {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: payload.new.title || 'New Announcement',
+                body: payload.new.message || 'Open announcements to view details',
+                data: { type: 'announcement', id: payload.new.id },
+              },
+              trigger: null,
+            });
+            await refreshAnnouncementCount();
+          }
+        )
+        .subscribe();
+    } catch (error) {
+      console.error('Announcement subscription error:', error);
+    }
+  };
+
+  const refreshAnnouncementCount = async () => {
+    const lastRead = await AsyncStorage.getItem('announcements_last_read');
+    const query = supabase
+      .from('announcements')
+      .select('id, created_at')
+      .order('created_at', { ascending: false });
+
+    if (lastRead) {
+      query.gt('created_at', lastRead);
+    }
+
+    const { data, error } = await query;
+    if (!error && data) setAnnouncementCount(data.length);
+  };
 
   const fetchUserProfile = async () => {
     try {
@@ -119,13 +199,15 @@ export default function SurveyorDashboardScreen() {
     } else if (screen === 'Map') {
       router.push('/map');
     } else if (screen === 'Announcement') {
+      AsyncStorage.setItem('announcements_last_read', new Date().toISOString());
+      setAnnouncementCount(0);
       router.push('/announcement');
     } else if (screen === 'Account') {
       router.push('/account');
     } else if (screen === 'AssignedStores') {
       router.push('/sales');
-    } else if (screen === 'Attendance') {
-      router.push('/attendance');
+    } else if (screen === 'ShiftHours') {
+      router.push('/shift-hours');
     } else if (screen === 'CollectorStores') {
       router.push('/collector');
     } else if (screen === 'CollectPayment') {
@@ -210,11 +292,11 @@ export default function SurveyorDashboardScreen() {
 
             {/* Action Grid */}
             <XStack flexWrap="wrap" marginHorizontal="$-2">
-              {/* Attendance - All roles */}
+              {/* Shift Hours - All roles */}
               <ActionItem
                 icon={Clock}
-                label="Attendance"
-                onPress={() => navigate('Attendance')}
+                label="Shift Hours"
+                onPress={() => navigate('ShiftHours')}
               />
 
               {/* Surveyor modules */}
@@ -233,6 +315,7 @@ export default function SurveyorDashboardScreen() {
                   <ActionItem
                     icon={Bell}
                     label="Announcement"
+                    badge={announcementCount}
                     onPress={() => navigate('Announcement')}
                   />
                 </>
@@ -254,6 +337,7 @@ export default function SurveyorDashboardScreen() {
                   <ActionItem
                     icon={Bell}
                     label="Announcement"
+                    badge={announcementCount}
                     onPress={() => navigate('Announcement')}
                   />
                 </>

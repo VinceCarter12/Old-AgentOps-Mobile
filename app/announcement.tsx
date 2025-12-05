@@ -5,15 +5,17 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Bell, Calendar, AlertCircle, ArrowLeft } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack } from 'expo-router';
+import { supabase } from '../lib/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Mock announcement data - replace with actual API call later
 interface Announcement {
   id: string;
   title: string;
   message: string;
   type: 'info' | 'warning' | 'urgent';
   created_at: string;
-  created_by: string;
+  created_by: string | null;
+  expires_at: string | null;
 }
 
 export default function AnnouncementScreen() {
@@ -25,32 +27,45 @@ export default function AnnouncementScreen() {
 
   useEffect(() => {
     fetchAnnouncements();
+    // Mark all as read when opening this screen
+    AsyncStorage.setItem('announcements_last_read', new Date().toISOString());
+
+    const channel = supabase
+      .channel('announcements-mobile')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'announcements' },
+        (payload) => {
+          const incoming = payload.new as Announcement;
+          const nowIso = new Date().toISOString();
+          if (incoming.expires_at && incoming.expires_at <= nowIso) return;
+          setAnnouncements((prev) => {
+            const exists = prev.some((a) => a.id === incoming.id);
+            if (exists) return prev;
+            return [incoming, ...prev]
+              .filter((a) => !a.expires_at || a.expires_at > nowIso)
+              .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const fetchAnnouncements = async () => {
     try {
-      // TODO: Replace with actual Supabase query
-      // Mock data for now
-      const mockData: Announcement[] = [
-        {
-          id: '1',
-          title: 'Welcome to AgentOps',
-          message: 'Thank you for using AgentOps mobile app. Start surveying stores to help grow our business!',
-          type: 'info',
-          created_at: new Date().toISOString(),
-          created_by: 'Admin',
-        },
-        {
-          id: '2',
-          title: 'Weekly Target Reminder',
-          message: 'Please ensure you complete at least 20 store surveys this week. Keep up the good work!',
-          type: 'warning',
-          created_at: new Date(Date.now() - 86400000).toISOString(), // 1 day ago
-          created_by: 'Admin',
-        },
-      ];
+      const nowIso = new Date().toISOString();
+      const { data, error } = await supabase
+        .from('announcements')
+        .select('*')
+        .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+        .order('created_at', { ascending: false });
 
-      setAnnouncements(mockData);
+      if (error) throw error;
+      setAnnouncements(data || []);
     } catch (error: any) {
       console.error('Error fetching announcements:', error.message);
     } finally {
@@ -64,25 +79,26 @@ export default function AnnouncementScreen() {
     fetchAnnouncements();
   };
 
+  // Align with green primary palette
   const getAnnouncementColor = (type: string) => {
     switch (type) {
       case 'urgent':
         return {
-          bg: '#FEE2E2',
+          bg: '#FEF2F2',
           border: '#EF4444',
-          icon: '#DC2626',
+          icon: '#B91C1C',
         };
       case 'warning':
         return {
-          bg: '#FEF3C7',
+          bg: '#FFFBEB',
           border: '#F59E0B',
-          icon: '#D97706',
+          icon: '#B45309',
         };
       default:
         return {
-          bg: '#DBEAFE',
-          border: '#3B82F6',
-          icon: '#2563EB',
+          bg: '#ECFDF3',
+          border: '#58a375',
+          icon: '#2f6b4b',
         };
     }
   };
@@ -162,9 +178,9 @@ export default function AnnouncementScreen() {
   if (loading) {
     return (
       <View style={styles.container}>
-        <LinearGradient colors={['#0F172A', '#1E293B', '#334155']} style={styles.gradient}>
+        <LinearGradient colors={['#0a0f0d', '#1a3a2e', '#16423c']} style={styles.gradient}>
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#38BDF8" />
+            <ActivityIndicator size="large" color="#58a375" />
             <Text fontSize="$4" color="white" marginTop="$4">
               Loading announcements...
             </Text>
@@ -179,7 +195,7 @@ export default function AnnouncementScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.container}>
         {/* Header */}
-        <LinearGradient colors={['#0F172A', '#1E293B', '#334155']} style={styles.header}>
+        <LinearGradient colors={['#0a0f0d', '#1a3a2e', '#16423c']} style={styles.header}>
         {/* Back Button */}
         <TouchableOpacity
           style={[styles.backButton, { top: insets.top + 16 }]}
@@ -207,7 +223,7 @@ export default function AnnouncementScreen() {
         {announcements.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIcon}>
-              <Bell size={48} color="#64748B" />
+              <Bell size={48} color="#2f6b4b" />
             </View>
             <Text fontSize={20} fontWeight="bold" style={styles.emptyTitle}>
               No Announcements
@@ -271,7 +287,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#38BDF8',
+    backgroundColor: '#58a375',
     marginBottom: 12,
     justifyContent: 'center',
     alignItems: 'center',
@@ -313,6 +329,12 @@ const styles = StyleSheet.create({
   },
   iconContainer: {
     marginTop: 2,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: 'rgba(88, 163, 117, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyState: {
     flex: 1,
