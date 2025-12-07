@@ -33,6 +33,7 @@ export default function ProofOfDeliveryScreen() {
   const [receiverName, setReceiverName] = useState('');
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [gpsCoords, setGpsCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [dieselPhotoUri, setDieselPhotoUri] = useState<string | null>(null);
 
   useEffect(() => {
     requestPermissions();
@@ -81,6 +82,24 @@ export default function ProofOfDeliveryScreen() {
     } catch (error) {
       console.error('Error taking photo:', error);
       Alert.alert('Error', 'Failed to take photo');
+    }
+  };
+
+  const takeDieselPhoto = async () => {
+    try {
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets[0]) {
+        setDieselPhotoUri(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error('Error taking diesel photo:', error);
+      Alert.alert('Error', 'Failed to take diesel photo');
     }
   };
 
@@ -147,7 +166,7 @@ export default function ProofOfDeliveryScreen() {
       const photoPath = `deliveries/${id}/photo_${timestamp}.jpg`;
       const signaturePath = `deliveries/${id}/signature_${timestamp}.jpg`;
 
-      // Upload photo
+      // Upload delivery photo
       const photoUploadPath = await uploadImage(photoUri!, 'delivery-proofs', photoPath);
       const { data: photoUrlData } = supabase.storage
         .from('delivery-proofs')
@@ -159,21 +178,32 @@ export default function ProofOfDeliveryScreen() {
         .from('delivery-proofs')
         .getPublicUrl(signatureUploadPath);
 
-      // Calculate distance from store (simplified - you might want to calculate actual distance)
-      const distanceMeters = 0; // TODO: Calculate distance if needed
+      // Upload diesel photo if provided
+      let dieselPhotoUrl = null;
+      if (dieselPhotoUri) {
+        const dieselPhotoPath = `deliveries/${id}/diesel_${timestamp}.jpg`;
+        const dieselUploadPath = await uploadImage(dieselPhotoUri, 'delivery-proofs', dieselPhotoPath);
+        const { data: dieselUrlData } = supabase.storage
+          .from('delivery-proofs')
+          .getPublicUrl(dieselUploadPath);
+        dieselPhotoUrl = dieselUrlData.publicUrl;
+      }
 
-      // Update delivery order
+      // Update delivery order - GPS distance will be auto-calculated by database trigger
       const { error } = await supabase
         .from('delivery_orders')
         .update({
           status: 'DELIVERED',
           delivered_at: new Date().toISOString(),
+          time_in: new Date().toISOString(),
           receiver_name: receiverName.trim(),
           receiver_signature_url: signatureUrlData.publicUrl,
           delivery_photo_url: photoUrlData.publicUrl,
+          diesel_proof_url: dieselPhotoUrl,
           gps_latitude: gpsCoords!.latitude,
           gps_longitude: gpsCoords!.longitude,
-          distance_from_store_meters: distanceMeters,
+          end_latitude: gpsCoords!.latitude,
+          end_longitude: gpsCoords!.longitude,
           delivery_notes_agent: deliveryNotes.trim() || null,
         })
         .eq('id', id);
@@ -402,6 +432,9 @@ export default function ProofOfDeliveryScreen() {
                       {gpsCoords.longitude.toFixed(6)}
                     </Text>
                   </XStack>
+                  <Text fontSize="$2" color="#10b981" marginTop="$2">
+                    Distance will be automatically calculated from GPS coordinates
+                  </Text>
                 </YStack>
               ) : (
                 <YStack alignItems="center" padding="$4">
@@ -410,6 +443,49 @@ export default function ProofOfDeliveryScreen() {
                     Getting location...
                   </Text>
                 </YStack>
+              )}
+            </YStack>
+
+            {/* Diesel Photo Proof (Optional) */}
+            <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
+              <XStack alignItems="center" gap="$2">
+                <ImageIcon size={20} color={PRIMARY_GREEN} />
+                <Text fontSize="$5" fontWeight="900" color="#111827">
+                  Diesel Proof (Optional)
+                </Text>
+              </XStack>
+              <Text fontSize="$3" color="#6b7280" lineHeight={20}>
+                Take a photo of fuel gauge or receipt as proof of diesel consumption
+              </Text>
+              {dieselPhotoUri ? (
+                <YStack gap="$3">
+                  <RNImage
+                    source={{ uri: dieselPhotoUri }}
+                    style={{ width: '100%', height: 200, borderRadius: 8 }}
+                    resizeMode="cover"
+                  />
+                  <Button
+                    variant="outlined"
+                    onPress={takeDieselPhoto}
+                    icon={<Camera size={18} />}
+                    height={50}
+                    borderRadius="$4"
+                    pressStyle={{ opacity: 0.8, scale: 0.98 }}
+                  >
+                    <Text fontWeight="700" fontSize="$4">Retake Diesel Photo</Text>
+                  </Button>
+                </YStack>
+              ) : (
+                <Button
+                  backgroundColor={PRIMARY_GREEN}
+                  onPress={takeDieselPhoto}
+                  icon={<Camera size={22} color="white" />}
+                  height={56}
+                  borderRadius="$4"
+                  pressStyle={{ opacity: 0.8, scale: 0.98 }}
+                >
+                  <Text color="white" fontWeight="700" fontSize="$5">Take Diesel Photo</Text>
+                </Button>
               )}
             </YStack>
 

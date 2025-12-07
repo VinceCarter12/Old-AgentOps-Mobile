@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../lib/supabase';
 import { format } from 'date-fns';
 import * as Haptics from 'expo-haptics';
+import * as Location from 'expo-location';
 
 const PRIMARY_GREEN = '#2b805c';
 
@@ -83,37 +84,44 @@ export default function DeliveryDetailsScreen() {
   };
 
   const handleStartDelivery = async () => {
-    Alert.alert(
-      'Start Delivery',
-      'Mark this delivery as in transit?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Start',
-          onPress: async () => {
-            setActionLoading(true);
-            try {
-              const { error } = await supabase
-                .from('delivery_orders')
-                .update({
-                  status: 'IN_TRANSIT',
-                  started_at: new Date().toISOString(),
-                })
-                .eq('id', id);
+    setActionLoading(true);
+    try {
+      // Get current GPS location
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Error', 'Location permission is required to start delivery');
+        return;
+      }
 
-              if (error) throw error;
+      const currentLocation = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
 
-              Alert.alert('Success', 'Delivery started!');
-              fetchOrderDetails();
-            } catch (error: any) {
-              Alert.alert('Error', error.message);
-            } finally {
-              setActionLoading(false);
-            }
-          },
-        },
-      ]
-    );
+      const location = {
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+      };
+
+      const { error } = await supabase
+        .from('delivery_orders')
+        .update({
+          status: 'IN_TRANSIT',
+          started_at: new Date().toISOString(),
+          time_out: new Date().toISOString(),
+          start_latitude: location.latitude,
+          start_longitude: location.longitude,
+        })
+        .eq('id', id);
+
+      if (error) throw error;
+
+      Alert.alert('Success', 'Delivery started! GPS location captured.');
+      fetchOrderDetails();
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Failed to start delivery');
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   const handleNavigate = async (app: 'google' | 'waze') => {
