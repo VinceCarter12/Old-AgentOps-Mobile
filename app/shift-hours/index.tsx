@@ -8,7 +8,7 @@ import {
   MapPin,
   CheckCircle2,
   XCircle,
-  ChevronLeft,
+  ArrowLeft,
   WifiOff,
   Wifi,
   Fingerprint,
@@ -344,25 +344,39 @@ export default function ShiftHoursScreen() {
       <LinearGradient
         colors={[THEME.primary, THEME.primaryDark]}
         style={{
-          paddingTop: insets.top,
+          paddingTop: insets.top + 16,
           paddingHorizontal: 16,
           paddingBottom: 20,
         }}
       >
-        <XStack alignItems="center" justifyContent="space-between" marginBottom="$4">
-          <TouchableOpacity onPress={() => router.back()}>
-            <ChevronLeft size={28} color="#ffffff" />
-          </TouchableOpacity>
+        {/* Back Button */}
+        <TouchableOpacity
+          style={[styles.backButton, { top: insets.top + 16 }]}
+          onPress={() => router.back()}
+          activeOpacity={0.8}
+        >
+          <ArrowLeft size={24} color="#ffffff" />
+        </TouchableOpacity>
+
+        <XStack alignItems="center" justifyContent="center" marginBottom="$4">
           <Text color="#ffffff" fontSize="$7" fontWeight="700">
             Shift Hours
           </Text>
-          <XStack alignItems="center" gap="$2">
-            {isOnline ? (
-              <Wifi size={22} color="#10b981" />
-            ) : (
-              <WifiOff size={22} color="#ef4444" />
-            )}
-          </XStack>
+        </XStack>
+
+        {/* Connection Status */}
+        <XStack alignItems="center" justifyContent="center" gap="$2" marginBottom="$2">
+          {isOnline ? (
+            <>
+              <Wifi size={18} color="#10b981" />
+              <Text color="rgba(255,255,255,0.8)" fontSize="$2">Online</Text>
+            </>
+          ) : (
+            <>
+              <WifiOff size={18} color="#ef4444" />
+              <Text color="rgba(255,255,255,0.8)" fontSize="$2">Offline</Text>
+            </>
+          )}
         </XStack>
 
         {/* Current Time in Header */}
@@ -599,5 +613,16 @@ export default function ShiftHoursScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  backButton: {
+    position: 'absolute',
+    left: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
   },
 });

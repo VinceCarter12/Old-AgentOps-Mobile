@@ -188,28 +188,62 @@ export default function DieselRefuelScreen() {
         colors={['#1e5c44', '#2b805c']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
+        style={{
+          paddingTop: 48,
+          paddingBottom: 24,
+          paddingHorizontal: 20,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.1,
+          shadowRadius: 6,
+          elevation: 8,
+        }}
       >
-        <YStack paddingTop="$12" paddingBottom="$5" paddingHorizontal="$4">
-          <XStack alignItems="center" gap="$3">
-            <TouchableOpacity onPress={() => router.back()}>
-              <ArrowLeft size={24} color="white" />
-            </TouchableOpacity>
-            <YStack flex={1}>
-              <Text fontSize="$7" fontWeight="900" color="white">
-                Log Diesel Refueling
-              </Text>
-              <Text fontSize="$3" color="rgba(255,255,255,0.9)">
-                Track fuel expenses and receipts
-              </Text>
-            </YStack>
-          </XStack>
-        </YStack>
+        <XStack alignItems="center" gap={12}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: 14,
+              backgroundColor: 'rgba(255,255,255,0.25)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.3)',
+            }}
+            activeOpacity={0.7}
+          >
+            <ArrowLeft size={24} color="white" />
+          </TouchableOpacity>
+          <YStack flex={1}>
+            <Text fontSize={26} fontWeight="900" color="white" letterSpacing={-0.5}>
+              Log Diesel Refueling
+            </Text>
+            <Text fontSize={15} color="rgba(255,255,255,0.95)" fontWeight="500">
+              Track fuel expenses and receipts
+            </Text>
+          </YStack>
+        </XStack>
       </LinearGradient>
 
       <ScrollView flex={1}>
         <YStack padding="$4" gap="$4" paddingBottom="$32">
           {/* Vehicle Selection */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
+          <YStack
+            backgroundColor="white"
+            padding={20}
+            borderRadius={18}
+            borderWidth={0}
+            gap="$3"
+            style={{
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              elevation: 5,
+            }}
+          >
             <XStack alignItems="center" gap="$2">
               <Truck size={20} color={PRIMARY_GREEN} />
               <Text fontSize="$5" fontWeight="900" color="#111827">
@@ -242,7 +276,20 @@ export default function DieselRefuelScreen() {
           </YStack>
 
           {/* Liters Added */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
+          <YStack
+            backgroundColor="white"
+            padding={20}
+            borderRadius={18}
+            borderWidth={0}
+            gap="$3"
+            style={{
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              elevation: 5,
+            }}
+          >
             <XStack alignItems="center" gap="$2">
               <Fuel size={20} color={PRIMARY_GREEN} />
               <Text fontSize="$5" fontWeight="900" color="#111827">
@@ -265,7 +312,20 @@ export default function DieselRefuelScreen() {
           </YStack>
 
           {/* Cost Per Liter */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
+          <YStack
+            backgroundColor="white"
+            padding={20}
+            borderRadius={18}
+            borderWidth={0}
+            gap="$3"
+            style={{
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              elevation: 5,
+            }}
+          >
             <XStack alignItems="center" gap="$2">
               <DollarSign size={20} color={PRIMARY_GREEN} />
               <Text fontSize="$5" fontWeight="900" color="#111827">
@@ -289,7 +349,20 @@ export default function DieselRefuelScreen() {
 
           {/* Total Cost Display */}
           {parseFloat(totalCost) > 0 && (
-            <YStack backgroundColor="#ecfdf5" padding="$4" borderRadius="$4" borderWidth={2} borderColor={PRIMARY_GREEN}>
+            <YStack
+              backgroundColor="#ecfdf5"
+              padding={20}
+              borderRadius={18}
+              borderWidth={2}
+              borderColor={PRIMARY_GREEN}
+              style={{
+                shadowColor: PRIMARY_GREEN,
+                shadowOffset: { width: 0, height: 3 },
+                shadowOpacity: 0.2,
+                shadowRadius: 6,
+                elevation: 4,
+              }}
+            >
               <Text fontSize="$3" color="#6b7280" fontWeight="600">
                 Total Cost
               </Text>
@@ -300,7 +373,20 @@ export default function DieselRefuelScreen() {
           )}
 
           {/* Odometer Reading */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
+          <YStack
+            backgroundColor="white"
+            padding={20}
+            borderRadius={18}
+            borderWidth={0}
+            gap="$3"
+            style={{
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              elevation: 5,
+            }}
+          >
             <XStack alignItems="center" gap="$2">
               <MapPin size={20} color={PRIMARY_GREEN} />
               <Text fontSize="$5" fontWeight="900" color="#111827">
@@ -323,7 +409,20 @@ export default function DieselRefuelScreen() {
           </YStack>
 
           {/* Gas Station */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
+          <YStack
+            backgroundColor="white"
+            padding={20}
+            borderRadius={18}
+            borderWidth={0}
+            gap="$3"
+            style={{
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              elevation: 5,
+            }}
+          >
             <XStack alignItems="center" gap="$2">
               <MapPin size={20} color={PRIMARY_GREEN} />
               <Text fontSize="$5" fontWeight="900" color="#111827">
@@ -345,7 +444,20 @@ export default function DieselRefuelScreen() {
           </YStack>
 
           {/* Receipt Photo */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
+          <YStack
+            backgroundColor="white"
+            padding={20}
+            borderRadius={18}
+            borderWidth={0}
+            gap="$3"
+            style={{
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              elevation: 5,
+            }}
+          >
             <XStack alignItems="center" gap="$2">
               <Camera size={20} color={PRIMARY_GREEN} />
               <Text fontSize="$5" fontWeight="900" color="#111827">
@@ -385,7 +497,20 @@ export default function DieselRefuelScreen() {
           </YStack>
 
           {/* Notes */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
+          <YStack
+            backgroundColor="white"
+            padding={20}
+            borderRadius={18}
+            borderWidth={0}
+            gap="$3"
+            style={{
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              elevation: 5,
+            }}
+          >
             <XStack alignItems="center" gap="$2">
               <FileText size={20} color={PRIMARY_GREEN} />
               <Text fontSize="$5" fontWeight="900" color="#111827">
@@ -414,23 +539,37 @@ export default function DieselRefuelScreen() {
         bottom={0}
         left={0}
         right={0}
-        padding="$4"
+        padding={16}
         backgroundColor="white"
         borderTopWidth={1}
         borderTopColor="#e5e7eb"
+        style={{
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
+          elevation: 8,
+        }}
       >
         <Button
           backgroundColor={PRIMARY_GREEN}
           onPress={handleSubmit}
           disabled={loading}
-          height={56}
-          borderRadius="$4"
+          height={58}
+          borderRadius={16}
           pressStyle={{ opacity: 0.8, scale: 0.98 }}
+          style={{
+            shadowColor: PRIMARY_GREEN,
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.3,
+            shadowRadius: 6,
+            elevation: 5,
+          }}
         >
           {loading ? (
             <Spinner color="white" />
           ) : (
-            <Text color="white" fontWeight="700" fontSize="$5">
+            <Text color="white" fontWeight="800" fontSize={17} letterSpacing={-0.3}>
               Log Refueling
             </Text>
           )}

@@ -199,9 +199,18 @@ export default function SurveyorDashboardScreen() {
     } else if (screen === 'Map') {
       router.push('/map');
     } else if (screen === 'Announcement') {
-      AsyncStorage.setItem('announcements_last_read', new Date().toISOString());
+      // Use role-specific storage key for delivery users
+      const storageKey = userProfile?.role === 'delivery'
+        ? 'delivery_announcements_last_read'
+        : 'announcements_last_read';
+      AsyncStorage.setItem(storageKey, new Date().toISOString());
       setAnnouncementCount(0);
-      router.push('/announcement');
+      // Route delivery users to delivery-specific announcements
+      if (userProfile?.role === 'delivery') {
+        router.push('/delivery/announcements');
+      } else {
+        router.push('/announcement');
+      }
     } else if (screen === 'Account') {
       router.push('/account');
     } else if (screen === 'AssignedStores') {
@@ -366,6 +375,12 @@ export default function SurveyorDashboardScreen() {
                     icon={Truck}
                     label="My Deliveries"
                     onPress={() => navigate('Deliveries')}
+                  />
+                  <ActionItem
+                    icon={Bell}
+                    label="Announcement"
+                    badge={announcementCount}
+                    onPress={() => navigate('Announcement')}
                   />
                 </>
               )}

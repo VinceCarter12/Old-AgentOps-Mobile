@@ -13,7 +13,12 @@ import {
   AlertCircle,
   Navigation,
   FileText,
-  Phone
+  Phone,
+  Map,
+  Navigation2,
+  DollarSign,
+  Fuel,
+  Receipt
 } from '@tamagui/lucide-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
@@ -34,6 +39,10 @@ interface DeliveryOrder {
   items_description: string;
   delivery_notes: string | null;
   special_instructions: string | null;
+  total_expense: number | null;
+  diesel_consumed: number | null;
+  diesel_price: number | null;
+  total_diesel_cost: number | null;
   store: {
     store_name: string;
     address: string;
@@ -83,45 +92,9 @@ export default function DeliveryDetailsScreen() {
     }
   };
 
-  const handleStartDelivery = async () => {
-    setActionLoading(true);
-    try {
-      // Get current GPS location
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Error', 'Location permission is required to start delivery');
-        return;
-      }
-
-      const currentLocation = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
-
-      const location = {
-        latitude: currentLocation.coords.latitude,
-        longitude: currentLocation.coords.longitude,
-      };
-
-      const { error } = await supabase
-        .from('delivery_orders')
-        .update({
-          status: 'IN_TRANSIT',
-          started_at: new Date().toISOString(),
-          time_out: new Date().toISOString(),
-          start_latitude: location.latitude,
-          start_longitude: location.longitude,
-        })
-        .eq('id', id);
-
-      if (error) throw error;
-
-      Alert.alert('Success', 'Delivery started! GPS location captured.');
-      fetchOrderDetails();
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to start delivery');
-    } finally {
-      setActionLoading(false);
-    }
+  const handleStartDelivery = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push(`/delivery/${id}/start`);
   };
 
   const handleNavigate = async (app: 'google' | 'waze') => {
@@ -265,14 +238,14 @@ export default function DeliveryDetailsScreen() {
               style={styles.backButton}
               activeOpacity={0.7}
             >
-              <ArrowLeft size={22} color="white" />
+              <ArrowLeft size={24} color="white" />
             </TouchableOpacity>
             <YStack flex={1}>
-              <Text fontSize={22} fontWeight="800" color="white">
+              <Text fontSize={26} fontWeight="900" color="white" letterSpacing={-0.5}>
                 {order.order_number}
               </Text>
               <View style={[styles.statusBadge, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-                <Text fontSize={11} fontWeight="700" color="white">
+                <Text fontSize={12} fontWeight="800" color="white" letterSpacing={0.5}>
                   {statusInfo.label.toUpperCase()}
                 </Text>
               </View>
@@ -284,120 +257,183 @@ export default function DeliveryDetailsScreen() {
           <YStack padding="$4" gap="$3" paddingBottom="$8">
             {/* Store Information */}
             <View style={styles.card}>
-              <XStack alignItems="center" gap="$2" marginBottom="$3">
-                <View style={styles.iconContainer}>
-                  <MapPin size={20} color={PRIMARY_GREEN} />
-                </View>
-                <Text fontSize={18} fontWeight="700" color="#1e293b">
-                  Delivery Location
-                </Text>
-              </XStack>
+              <Text fontSize={13} fontWeight="700" color="#64748b" letterSpacing={0.3} marginBottom="$3">
+                DELIVERY LOCATION
+              </Text>
 
-              <YStack gap="$2" marginBottom="$3">
-                <Text fontSize={17} fontWeight="700" color="#1e293b">
-                  {order.store.store_name}
-                </Text>
-                <Text fontSize={14} color="#64748b" lineHeight={20}>
-                  {order.store.address}
-                </Text>
-                {order.store.contact_person && (
-                  <Text fontSize={13} color="#64748b">
-                    Contact: {order.store.contact_person}
-                  </Text>
-                )}
-              </YStack>
+              <View style={styles.storeInfoBox}>
+                <XStack alignItems="flex-start" gap="$3">
+                  <View style={styles.storeIconContainer}>
+                    <MapPin size={20} color={PRIMARY_GREEN} />
+                  </View>
+                  <YStack flex={1} gap="$1.5">
+                    <Text fontSize={18} fontWeight="800" color="#1e293b" letterSpacing={-0.3}>
+                      {order.store.store_name}
+                    </Text>
+                    <Text fontSize={14} color="#64748b" lineHeight={20}>
+                      {order.store.address}
+                    </Text>
+                    {order.store.contact_person && (
+                      <XStack alignItems="center" gap="$1.5" marginTop="$1">
+                        <View style={styles.contactDot} />
+                        <Text fontSize={13} color="#64748b" fontWeight="600">
+                          {order.store.contact_person}
+                        </Text>
+                      </XStack>
+                    )}
+                  </YStack>
+                </XStack>
+              </View>
 
-              <XStack gap="$2">
-                <TouchableOpacity
-                  style={[styles.navButton, { backgroundColor: '#4285F4' }]}
-                  onPress={() => handleNavigate('google')}
-                  activeOpacity={0.8}
-                >
-                  <Navigation size={18} color="white" />
-                  <Text fontSize={14} fontWeight="700" color="white">
-                    Google Maps
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.navButton, { backgroundColor: '#33CCFF' }]}
-                  onPress={() => handleNavigate('waze')}
-                  activeOpacity={0.8}
-                >
-                  <Navigation size={18} color="white" />
-                  <Text fontSize={14} fontWeight="700" color="white">
-                    Waze
-                  </Text>
-                </TouchableOpacity>
-
-                {order.store.contact_number && (
+              <XStack justifyContent="center" gap="$5" marginTop="$4">
+                <YStack alignItems="center" gap="$2">
                   <TouchableOpacity
-                    style={[styles.navButton, { backgroundColor: '#10b981', paddingHorizontal: 12 }]}
-                    onPress={handleCallStore}
+                    style={[styles.quickActionButton, { backgroundColor: '#4285F4' }]}
+                    onPress={() => handleNavigate('google')}
                     activeOpacity={0.8}
                   >
-                    <Phone size={18} color="white" />
+                    <Map size={20} color="white" strokeWidth={2.5} />
                   </TouchableOpacity>
+                  <Text fontSize={11} fontWeight="700" color="#64748b">
+                    Google
+                  </Text>
+                </YStack>
+
+                <YStack alignItems="center" gap="$2">
+                  <TouchableOpacity
+                    style={[styles.quickActionButton, { backgroundColor: '#33CCFF' }]}
+                    onPress={() => handleNavigate('waze')}
+                    activeOpacity={0.8}
+                  >
+                    <Navigation2 size={20} color="white" strokeWidth={2.5} />
+                  </TouchableOpacity>
+                  <Text fontSize={11} fontWeight="700" color="#64748b">
+                    Waze
+                  </Text>
+                </YStack>
+
+                {order.store.contact_number && (
+                  <YStack alignItems="center" gap="$2">
+                    <TouchableOpacity
+                      style={[styles.quickActionButton, { backgroundColor: '#10b981' }]}
+                      onPress={handleCallStore}
+                      activeOpacity={0.8}
+                    >
+                      <Phone size={20} color="white" strokeWidth={2.5} />
+                    </TouchableOpacity>
+                    <Text fontSize={11} fontWeight="700" color="#64748b">
+                      Call
+                    </Text>
+                  </YStack>
                 )}
               </XStack>
             </View>
 
             {/* Delivery Details */}
             <View style={styles.card}>
-              <Text fontSize={18} fontWeight="700" color="#1e293b" marginBottom="$3">
-                Delivery Details
+              <Text fontSize={13} fontWeight="700" color="#64748b" letterSpacing={0.3} marginBottom="$3">
+                DELIVERY INFO
               </Text>
 
-              <YStack gap="$3">
-                <XStack justifyContent="space-between" alignItems="center">
+              <YStack gap="$2.5">
+                <View style={styles.infoRow}>
                   <XStack alignItems="center" gap="$2">
-                    <Calendar size={16} color="#64748b" />
-                    <Text fontSize={14} color="#64748b" fontWeight="500">
+                    <View style={styles.infoIconContainer}>
+                      <Calendar size={16} color={PRIMARY_GREEN} />
+                    </View>
+                    <Text fontSize={13} color="#64748b" fontWeight="600">
                       Delivery Date
                     </Text>
                   </XStack>
-                  <Text fontSize={15} fontWeight="700" color="#1e293b">
+                  <Text fontSize={14} fontWeight="800" color="#1e293b">
                     {format(new Date(order.delivery_date), 'MMM d, yyyy')}
                   </Text>
-                </XStack>
+                </View>
 
-                <View style={styles.divider} />
-
-                <XStack justifyContent="space-between" alignItems="center">
+                <View style={styles.infoRow}>
                   <XStack alignItems="center" gap="$2">
-                    <Package size={16} color="#64748b" />
-                    <Text fontSize={14} color="#64748b" fontWeight="500">
+                    <View style={styles.infoIconContainer}>
+                      <Package size={16} color={PRIMARY_GREEN} />
+                    </View>
+                    <Text fontSize={13} color="#64748b" fontWeight="600">
                       Total Items
                     </Text>
                   </XStack>
-                  <Text fontSize={15} fontWeight="700" color="#1e293b">
+                  <Text fontSize={14} fontWeight="800" color="#1e293b">
                     {order.total_items} items
                   </Text>
-                </XStack>
+                </View>
               </YStack>
             </View>
 
             {/* Items Description */}
             <View style={styles.card}>
-              <XStack alignItems="center" gap="$2" marginBottom="$3">
-                <View style={styles.iconContainer}>
-                  <FileText size={20} color={PRIMARY_GREEN} />
-                </View>
-                <Text fontSize={18} fontWeight="700" color="#1e293b">
-                  Items to Deliver
-                </Text>
-              </XStack>
-              <Text fontSize={15} color="#374151" lineHeight={22}>
-                {order.items_description}
+              <Text fontSize={13} fontWeight="700" color="#64748b" letterSpacing={0.3} marginBottom="$3">
+                ITEMS TO DELIVER
               </Text>
+              <View style={styles.descriptionBox}>
+                <Text fontSize={14} color="#1e293b" lineHeight={22} fontWeight="500">
+                  {order.items_description}
+                </Text>
+              </View>
             </View>
+
+            {/* Financial Details */}
+            {(order.total_expense !== null || order.total_diesel_cost !== null) && (
+              <View style={styles.card}>
+                <Text fontSize={13} fontWeight="700" color="#64748b" letterSpacing={0.3} marginBottom="$3">
+                  FINANCIAL DETAILS
+                </Text>
+
+                <YStack gap="$2.5">
+                  {order.total_diesel_cost !== null && order.total_diesel_cost > 0 && (
+                    <View style={styles.infoRow}>
+                      <XStack alignItems="center" gap="$2">
+                        <View style={styles.infoIconContainer}>
+                          <Fuel size={16} color={PRIMARY_GREEN} />
+                        </View>
+                        <YStack flex={1}>
+                          <Text fontSize={13} color="#64748b" fontWeight="600">
+                            Diesel Cost
+                          </Text>
+                          {order.diesel_consumed && (
+                            <Text fontSize={11} color="#94a3b8" fontWeight="500">
+                              {order.diesel_consumed.toFixed(2)}L @ ₱{order.diesel_price?.toFixed(2) || 0}/L
+                            </Text>
+                          )}
+                        </YStack>
+                      </XStack>
+                      <Text fontSize={14} fontWeight="800" color="#1e293b">
+                        ₱{order.total_diesel_cost.toFixed(2)}
+                      </Text>
+                    </View>
+                  )}
+
+                  {order.total_expense !== null && order.total_expense > 0 && (
+                    <View style={styles.infoRow}>
+                      <XStack alignItems="center" gap="$2">
+                        <View style={styles.infoIconContainer}>
+                          <Receipt size={16} color={PRIMARY_GREEN} />
+                        </View>
+                        <Text fontSize={13} color="#64748b" fontWeight="600">
+                          Total Expenses
+                        </Text>
+                      </XStack>
+                      <Text fontSize={14} fontWeight="800" color="#1e293b">
+                        ₱{order.total_expense.toFixed(2)}
+                      </Text>
+                    </View>
+                  )}
+                </YStack>
+              </View>
+            )}
 
             {/* Special Instructions */}
             {order.special_instructions && (
               <View style={styles.instructionsCard}>
                 <XStack alignItems="center" gap="$2" marginBottom="$2">
                   <AlertCircle size={20} color="#92400e" />
-                  <Text fontSize={15} fontWeight="700" color="#92400e">
+                  <Text fontSize={15} fontWeight="800" color="#92400e" letterSpacing={0.5}>
                     SPECIAL INSTRUCTIONS
                   </Text>
                 </XStack>
@@ -410,7 +446,7 @@ export default function DeliveryDetailsScreen() {
             {/* Failure Modal */}
             {showFailureModal && (
               <View style={styles.card}>
-                <Text fontSize={18} fontWeight="700" color="#1e293b" marginBottom="$3">
+                <Text fontSize={19} fontWeight="800" color="#1e293b" marginBottom="$3" letterSpacing={-0.3}>
                   Mark as Failed
                 </Text>
                 <YStack gap="$3">
@@ -470,8 +506,8 @@ export default function DeliveryDetailsScreen() {
                       <Spinner color="white" size="small" />
                     ) : (
                       <>
-                        <Truck size={22} color="white" />
-                        <Text fontSize={18} fontWeight="700" color="white">
+                        <Truck size={24} color="white" />
+                        <Text fontSize={18} fontWeight="800" color="white" letterSpacing={-0.3}>
                           Start Delivery
                         </Text>
                       </>
@@ -486,8 +522,8 @@ export default function DeliveryDetailsScreen() {
                       onPress={handleMarkDelivered}
                       activeOpacity={0.8}
                     >
-                      <Camera size={22} color="white" />
-                      <Text fontSize={18} fontWeight="700" color="white">
+                      <Camera size={24} color="white" />
+                      <Text fontSize={18} fontWeight="800" color="white" letterSpacing={-0.3}>
                         Mark as Delivered
                       </Text>
                     </TouchableOpacity>
@@ -497,8 +533,8 @@ export default function DeliveryDetailsScreen() {
                       onPress={() => setShowFailureModal(true)}
                       activeOpacity={0.8}
                     >
-                      <XCircle size={22} color="white" />
-                      <Text fontSize={18} fontWeight="700" color="white">
+                      <XCircle size={24} color="white" />
+                      <Text fontSize={18} fontWeight="800" color="white" letterSpacing={-0.3}>
                         Mark as Failed
                       </Text>
                     </TouchableOpacity>
@@ -515,39 +551,77 @@ export default function DeliveryDetailsScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    paddingBottom: 20,
+    paddingBottom: 24,
     paddingHorizontal: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 8,
   },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 46,
+    height: 46,
+    borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.25)',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.3)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 3,
   },
   statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 14,
     alignSelf: 'flex-start',
-    marginTop: 6,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
   },
   card: {
     backgroundColor: 'white',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 20,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderWidth: 0,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
   },
   iconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#ecfdf5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  quickActionButton: {
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 28,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  storeInfoBox: {
+    backgroundColor: '#f8fafc',
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  storeIconContainer: {
     width: 40,
     height: 40,
     borderRadius: 12,
@@ -555,15 +629,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  navButton: {
-    flex: 1,
+  contactDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: PRIMARY_GREEN,
+  },
+  infoRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    padding: 12,
+    borderRadius: 10,
+  },
+  infoIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#ecfdf5',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  descriptionBox: {
+    backgroundColor: '#f8fafc',
+    padding: 14,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   divider: {
     height: 1,
@@ -571,16 +664,21 @@ const styles = StyleSheet.create({
   },
   instructionsCard: {
     backgroundColor: '#fef3c7',
-    borderRadius: 16,
-    padding: 16,
-    borderLeftWidth: 4,
+    borderRadius: 18,
+    padding: 18,
+    borderLeftWidth: 5,
     borderLeftColor: '#f59e0b',
+    shadowColor: '#f59e0b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   textarea: {
     backgroundColor: '#f8fafc',
     borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 16,
     fontSize: 16,
     color: '#1e293b',
@@ -590,14 +688,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 16,
-    borderRadius: 14,
+    gap: 12,
+    paddingVertical: 18,
+    borderRadius: 16,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 5,
   },
   errorIconContainer: {
     width: 80,
@@ -610,13 +708,18 @@ const styles = StyleSheet.create({
   button: {
     marginTop: 24,
     backgroundColor: PRIMARY_GREEN,
-    paddingVertical: 14,
-    paddingHorizontal: 32,
-    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 36,
+    borderRadius: 14,
+    shadowColor: PRIMARY_GREEN,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 5,
   },
   buttonText: {
     color: 'white',
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
   },
 });

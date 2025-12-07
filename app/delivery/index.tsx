@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { RefreshControl, ScrollView, TouchableOpacity, Alert, StyleSheet, View } from 'react-native';
 import { YStack, XStack, Text, Spinner } from 'tamagui';
-import { Truck, Package, Clock, MapPin, Calendar, TrendingUp, CheckCircle2 } from '@tamagui/lucide-icons';
+import { Truck, Package, Clock, MapPin, Calendar, TrendingUp, CheckCircle2, ArrowLeft } from '@tamagui/lucide-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Stack } from 'expo-router';
@@ -152,57 +152,70 @@ export default function DeliveryDashboard() {
           end={{ x: 1, y: 1 }}
           style={[styles.header, { paddingTop: insets.top + 20 }]}
         >
-          <XStack justifyContent="space-between" alignItems="flex-start" marginBottom="$5">
-            <YStack gap="$1">
-              <Text fontSize={28} fontWeight="800" color="white">
-                My Deliveries
-              </Text>
-              <Text fontSize={15} color="white" opacity={0.9}>
+          {/* Back Button */}
+          <TouchableOpacity
+            style={[styles.backButton, { top: insets.top + 16 }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+            activeOpacity={0.8}
+          >
+            <ArrowLeft size={24} color="white" />
+          </TouchableOpacity>
+
+          <YStack gap="$2" marginBottom="$6">
+            <Text fontSize={34} fontWeight="900" color="white" letterSpacing={-1}>
+              My Deliveries
+            </Text>
+            <XStack alignItems="center" gap="$2">
+              <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.6)' }} />
+              <Text fontSize={15} color="white" opacity={0.85} fontWeight="600">
                 {orders.length} {orders.length === 1 ? 'order' : 'orders'} assigned
               </Text>
-            </YStack>
-          </XStack>
+            </XStack>
+          </YStack>
 
           {/* Stats Cards */}
-          <XStack gap="$2">
+          <XStack gap="$3">
             <View style={styles.statCard}>
-              <View style={[styles.statIconContainer, { backgroundColor: 'rgba(251, 146, 60, 0.2)' }]}>
-                <Calendar size={16} color="white" />
-              </View>
-              <YStack flex={1}>
-                <Text fontSize={20} fontWeight="800" color="white">
+              <YStack gap="$2">
+                <XStack alignItems="center" gap="$2">
+                  <View style={styles.statDot} />
+                  <Text fontSize={11} color="white" opacity={0.85} fontWeight="600" letterSpacing={0.5}>
+                    TODAY
+                  </Text>
+                </XStack>
+                <Text fontSize={32} fontWeight="900" color="white" letterSpacing={-1}>
                   {stats.today}
                 </Text>
-                <Text fontSize={10} color="white" opacity={0.9}>
-                  Today
-                </Text>
               </YStack>
             </View>
 
             <View style={styles.statCard}>
-              <View style={[styles.statIconContainer, { backgroundColor: 'rgba(139, 92, 246, 0.2)' }]}>
-                <Truck size={16} color="white" />
-              </View>
-              <YStack flex={1}>
-                <Text fontSize={20} fontWeight="800" color="white">
+              <YStack gap="$2">
+                <XStack alignItems="center" gap="$2">
+                  <View style={[styles.statDot, { backgroundColor: '#a78bfa' }]} />
+                  <Text fontSize={11} color="white" opacity={0.85} fontWeight="600" letterSpacing={0.5}>
+                    IN TRANSIT
+                  </Text>
+                </XStack>
+                <Text fontSize={32} fontWeight="900" color="white" letterSpacing={-1}>
                   {stats.in_transit}
                 </Text>
-                <Text fontSize={10} color="white" opacity={0.9}>
-                  In Transit
-                </Text>
               </YStack>
             </View>
 
             <View style={styles.statCard}>
-              <View style={[styles.statIconContainer, { backgroundColor: 'rgba(16, 185, 129, 0.2)' }]}>
-                <CheckCircle2 size={16} color="white" />
-              </View>
-              <YStack flex={1}>
-                <Text fontSize={20} fontWeight="800" color="white">
+              <YStack gap="$2">
+                <XStack alignItems="center" gap="$2">
+                  <View style={[styles.statDot, { backgroundColor: '#34d399' }]} />
+                  <Text fontSize={11} color="white" opacity={0.85} fontWeight="600" letterSpacing={0.5}>
+                    DONE
+                  </Text>
+                </XStack>
+                <Text fontSize={32} fontWeight="900" color="white" letterSpacing={-1}>
                   {stats.completed}
-                </Text>
-                <Text fontSize={10} color="white" opacity={0.9}>
-                  Completed
                 </Text>
               </YStack>
             </View>
@@ -210,41 +223,46 @@ export default function DeliveryDashboard() {
         </LinearGradient>
 
         {/* Filters */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 16 }}
-        >
-          <XStack gap="$2">
-            {filters.map((filter) => {
-              const Icon = filter.icon;
-              const isSelected = selectedFilter === filter.key;
-              return (
-                <TouchableOpacity
-                  key={filter.key}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setSelectedFilter(filter.key);
-                  }}
-                  style={[
-                    styles.filterButton,
-                    isSelected && styles.filterButtonActive
-                  ]}
-                  activeOpacity={0.7}
-                >
-                  <Icon size={14} color={isSelected ? 'white' : '#64748b'} />
-                  <Text
-                    fontSize={13}
-                    fontWeight="700"
-                    color={isSelected ? 'white' : '#64748b'}
+        <View style={styles.filtersContainer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16 }}
+          >
+            <XStack gap="$3">
+              {filters.map((filter) => {
+                const Icon = filter.icon;
+                const isSelected = selectedFilter === filter.key;
+                return (
+                  <TouchableOpacity
+                    key={filter.key}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setSelectedFilter(filter.key);
+                    }}
+                    style={styles.filterChip}
+                    activeOpacity={0.7}
                   >
-                    {filter.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </XStack>
-        </ScrollView>
+                    <View style={[
+                      styles.filterChipInner,
+                      isSelected && styles.filterChipActive
+                    ]}>
+                      <Icon size={18} color={isSelected ? PRIMARY_GREEN : '#64748b'} />
+                      <Text
+                        fontSize={13}
+                        fontWeight={isSelected ? '800' : '600'}
+                        color={isSelected ? PRIMARY_GREEN : '#64748b'}
+                      >
+                        {filter.label}
+                      </Text>
+                    </View>
+                    {isSelected && <View style={styles.filterChipActiveBar} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </XStack>
+          </ScrollView>
+        </View>
 
         {/* Orders List */}
         <ScrollView
@@ -257,12 +275,12 @@ export default function DeliveryDashboard() {
             {filteredOrders.length === 0 ? (
               <View style={styles.emptyState}>
                 <View style={styles.emptyIconContainer}>
-                  <Package size={40} color={PRIMARY_GREEN} />
+                  <Package size={48} color={PRIMARY_GREEN} />
                 </View>
-                <Text fontSize={20} fontWeight="700" color="#1e293b" marginTop="$4">
+                <Text fontSize={22} fontWeight="800" color="#1e293b" marginTop="$5" letterSpacing={-0.3}>
                   No Deliveries
                 </Text>
-                <Text fontSize={15} color="#64748b" textAlign="center" marginTop="$2">
+                <Text fontSize={15} color="#64748b" textAlign="center" marginTop="$2.5" lineHeight={22} paddingHorizontal="$6">
                   {selectedFilter === 'today'
                     ? "You don't have any deliveries scheduled for today"
                     : selectedFilter === 'all'
@@ -285,69 +303,70 @@ export default function DeliveryDashboard() {
                     activeOpacity={0.7}
                   >
                     <View style={styles.orderCard}>
-                      <View style={[styles.statusBar, { backgroundColor: statusInfo.color }]} />
+                      {/* Header */}
+                      <XStack justifyContent="space-between" alignItems="center" marginBottom="$3">
+                        <Text fontSize={18} fontWeight="800" color="#1e293b" letterSpacing={-0.3}>
+                          {order.order_number}
+                        </Text>
+                        <View style={[
+                          styles.statusBadge,
+                          {
+                            backgroundColor: statusInfo.bgColor,
+                            borderWidth: 1,
+                            borderColor: statusInfo.color + '30'
+                          }
+                        ]}>
+                          <Text fontSize={11} fontWeight="800" color={statusInfo.color} letterSpacing={0.3}>
+                            {statusInfo.label.toUpperCase()}
+                          </Text>
+                        </View>
+                      </XStack>
 
-                      <View style={styles.cardContent}>
-                        {/* Header */}
-                        <XStack justifyContent="space-between" alignItems="flex-start" marginBottom="$3">
-                          <YStack flex={1}>
-                            <Text fontSize={17} fontWeight="700" color="#1e293b">
-                              {order.order_number}
-                            </Text>
-                            {isToday && (
-                              <View style={styles.todayBadge}>
-                                <Calendar size={12} color="#dc2626" />
-                                <Text fontSize={11} fontWeight="700" color="#dc2626">
-                                  TODAY
-                                </Text>
-                              </View>
-                            )}
-                          </YStack>
-                          <View style={[styles.statusBadge, { backgroundColor: statusInfo.bgColor }]}>
-                            <Text fontSize={11} fontWeight="700" color={statusInfo.color}>
-                              {statusInfo.label}
-                            </Text>
-                          </View>
-                        </XStack>
+                      {/* Store Info */}
+                      <View style={styles.storeInfoContainer}>
+                        <MapPin size={18} color={PRIMARY_GREEN} />
+                        <YStack flex={1}>
+                          <Text fontSize={16} fontWeight="700" color="#1e293b">
+                            {order.store.store_name}
+                          </Text>
+                          <Text fontSize={13} color="#64748b" lineHeight={18} marginTop="$0.5">
+                            {order.store.city || order.store.address}
+                          </Text>
+                        </YStack>
+                      </View>
 
-                        {/* Store Info */}
-                        <XStack alignItems="flex-start" gap="$2" marginBottom="$3">
-                          <MapPin size={16} color="#64748b" style={{ marginTop: 2 }} />
-                          <YStack flex={1}>
-                            <Text fontSize={15} fontWeight="600" color="#374151">
-                              {order.store.store_name}
-                            </Text>
-                            <Text fontSize={13} color="#64748b" lineHeight={18} marginTop="$1">
-                              {order.store.city || order.store.address}
-                            </Text>
-                          </YStack>
-                        </XStack>
-
-                        {/* Footer */}
-                        <XStack justifyContent="space-between" alignItems="center" paddingTop="$2" borderTopWidth={1} borderTopColor="#f1f5f9">
-                          <XStack alignItems="center" gap="$1.5">
-                            <Calendar size={14} color="#94a3b8" />
-                            <Text fontSize={13} color="#64748b" fontWeight="500">
-                              {format(new Date(order.delivery_date), 'MMM d, yyyy')}
-                            </Text>
-                          </XStack>
-                          <XStack alignItems="center" gap="$1.5">
-                            <Package size={14} color="#94a3b8" />
-                            <Text fontSize={13} color="#64748b" fontWeight="500">
-                              {order.total_items} items
-                            </Text>
-                          </XStack>
-                        </XStack>
-
-                        {/* Special Instructions */}
-                        {order.special_instructions && (
-                          <View style={styles.instructionsBadge}>
-                            <Text fontSize={11} fontWeight="700" color="#92400e">
-                              ⚠️ {order.special_instructions}
+                      {/* Footer Info */}
+                      <XStack gap="$4" marginTop="$3" paddingTop="$3" borderTopWidth={1} borderTopColor="#f1f5f9">
+                        {isToday && (
+                          <View style={styles.todayBadgeNew}>
+                            <Calendar size={13} color="#dc2626" />
+                            <Text fontSize={11} fontWeight="800" color="#dc2626" letterSpacing={0.3}>
+                              TODAY
                             </Text>
                           </View>
                         )}
-                      </View>
+                        <XStack alignItems="center" gap="$1.5">
+                          <Calendar size={14} color="#94a3b8" />
+                          <Text fontSize={12} color="#64748b" fontWeight="600">
+                            {format(new Date(order.delivery_date), 'MMM d')}
+                          </Text>
+                        </XStack>
+                        <XStack alignItems="center" gap="$1.5">
+                          <Package size={14} color="#94a3b8" />
+                          <Text fontSize={12} color="#64748b" fontWeight="600">
+                            {order.total_items} items
+                          </Text>
+                        </XStack>
+                      </XStack>
+
+                      {/* Special Instructions */}
+                      {order.special_instructions && (
+                        <View style={styles.instructionsBadge}>
+                          <Text fontSize={11} fontWeight="700" color="#92400e">
+                            ⚠️ {order.special_instructions}
+                          </Text>
+                        </View>
+                      )}
                     </View>
                   </TouchableOpacity>
                 );
@@ -362,95 +381,127 @@ export default function DeliveryDashboard() {
 
 const styles = StyleSheet.create({
   header: {
-    paddingBottom: 24,
+    paddingBottom: 28,
     paddingHorizontal: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 8,
+  },
+  backButton: {
+    position: 'absolute',
+    left: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
   },
   statCard: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 12,
-    padding: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 16,
+    padding: 16,
+    minHeight: 85,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
   },
-  statIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    justifyContent: 'center',
+  statDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#fb923c',
+  },
+  filtersContainer: {
+    backgroundColor: '#ffffff',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  filterChip: {
     alignItems: 'center',
   },
-  filterButton: {
+  filterChipInner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    paddingVertical: 8,
   },
-  filterButtonActive: {
+  filterChipActive: {
+    backgroundColor: 'rgba(43, 128, 92, 0.08)',
+    borderRadius: 10,
+  },
+  filterChipActiveBar: {
+    height: 3,
     backgroundColor: PRIMARY_GREEN,
-    borderColor: PRIMARY_GREEN,
+    borderRadius: 2,
+    marginTop: 4,
+    width: '100%',
   },
   emptyState: {
     alignItems: 'center',
-    paddingVertical: 60,
+    paddingVertical: 80,
     paddingHorizontal: 32,
   },
   emptyIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
+    width: 96,
+    height: 96,
+    borderRadius: 28,
     backgroundColor: '#ecfdf5',
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: PRIMARY_GREEN,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
   orderCard: {
     backgroundColor: 'white',
     borderRadius: 16,
-    overflow: 'hidden',
+    padding: 18,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    flexDirection: 'row',
+    borderColor: '#f1f5f9',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  statusBar: {
-    width: 4,
-  },
-  cardContent: {
-    flex: 1,
-    padding: 16,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   statusBadge: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 8,
   },
-  todayBadge: {
+  storeInfoContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: '#f8fafc',
+    padding: 12,
+    borderRadius: 12,
+  },
+  todayBadgeNew: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     backgroundColor: '#fee2e2',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 12,
-    alignSelf: 'flex-start',
-    marginTop: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#fecaca',
   },
   instructionsBadge: {
     backgroundColor: '#fef3c7',
-    padding: 10,
+    padding: 12,
     borderRadius: 10,
-    borderLeftWidth: 3,
-    borderLeftColor: '#f59e0b',
+    borderWidth: 1,
+    borderColor: '#fde68a',
     marginTop: 12,
   },
 });
