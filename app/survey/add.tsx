@@ -164,7 +164,10 @@ export default function AddSurveyScreen() {
   const [contactNumber, setContactNumber] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [currentSupplier, setCurrentSupplier] = useState('');
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(''); // Keep for backward compatibility
+  const [addressLine1, setAddressLine1] = useState(''); // Street/Building
+  const [addressLine2, setAddressLine2] = useState(''); // Barangay/Subdivision
+  const [addressLine3, setAddressLine3] = useState(''); // Additional details
   const [city, setCity] = useState('');
   const [province, setProvince] = useState('');
   const [landmark, setLandmark] = useState('');
@@ -374,8 +377,12 @@ export default function AddSurveyScreen() {
       newErrors.storeName = 'Store name is required';
     }
 
-    if (!address.trim()) {
-      newErrors.address = 'Address is required';
+    if (!addressLine1.trim()) {
+      newErrors.addressLine1 = 'Address Line 1 (Street/Building) is required';
+    }
+
+    if (!addressLine2.trim()) {
+      newErrors.addressLine2 = 'Address Line 2 (Barangay) is required';
     }
 
     if (!city.trim()) {
@@ -431,13 +438,19 @@ export default function AddSurveyScreen() {
         return;
       }
 
+      // Combine address lines for backward compatibility
+      const fullAddress = `${addressLine1.trim()}${addressLine2.trim() ? ', ' + addressLine2.trim() : ''}${addressLine3.trim() ? ', ' + addressLine3.trim() : ''}`
+
       const payload: StoreInsert = {
         store_name: storeName.trim(),
         owner_name: ownerName.trim() || undefined,
         contact_number: contactNumber.trim(),
         contact_person: contactPerson.trim() || undefined,
         current_supplier: currentSupplier.trim() || undefined,
-        address: address.trim(),
+        address: fullAddress, // Combined for backward compatibility
+        address_line1: addressLine1.trim(),
+        address_line2: addressLine2.trim(),
+        address_line3: addressLine3.trim() || undefined,
         city: city.trim(),
         province: province.trim(),
         landmark: landmark.trim() || undefined,
@@ -528,6 +541,9 @@ export default function AddSurveyScreen() {
             surveyor_id: session.user.id,
             store_name: payload.store_name,
             address: payload.address,
+            address_line1: payload.address_line1,
+            address_line2: payload.address_line2,
+            address_line3: payload.address_line3 || null,
             city: payload.city,
             province: payload.province,
             landmark: payload.landmark || null,
@@ -792,35 +808,82 @@ export default function AddSurveyScreen() {
                 </Text>
               </XStack>
 
-              {/* Address */}
+              {/* Address Line 1 (Street/Building) */}
               <YStack gap="$2">
                 <Text fontSize="$3" fontWeight="600" color="$gray11">
-                  Address *
+                  Address Line 1 (Street/Building) *
                 </Text>
                 <Input
-                  placeholder="Complete street address"
-                  value={address}
+                  placeholder="e.g., 123 Rizal Street, Bldg. Name"
+                  value={addressLine1}
                   onChangeText={(text) => {
-                    setAddress(text);
-                    if (errors.address) {
-                      setErrors({ ...errors, address: '' });
+                    setAddressLine1(text);
+                    if (errors.addressLine1) {
+                      setErrors({ ...errors, addressLine1: '' });
                     }
                   }}
                   size="$6"
                   fontSize="$6"
-                  height={80}
-                  multiline
-                  numberOfLines={3}
-                  borderColor={errors.address ? '#ef4444' : '$gray5'}
-                  borderWidth={errors.address ? 2 : 1}
-                  focusStyle={{ borderColor: errors.address ? '#ef4444' : THEME.primary, borderWidth: 2 }}
-                  backgroundColor={errors.address ? '#fef2f2' : 'white'}
+                  height={60}
+                  borderColor={errors.addressLine1 ? '#ef4444' : '$gray5'}
+                  borderWidth={errors.addressLine1 ? 2 : 1}
+                  focusStyle={{ borderColor: errors.addressLine1 ? '#ef4444' : THEME.primary, borderWidth: 2 }}
+                  backgroundColor={errors.addressLine1 ? '#fef2f2' : 'white'}
                 />
-                {errors.address && (
+                {errors.addressLine1 && (
                   <Text fontSize="$3" color="#ef4444" marginTop="$1">
-                    {errors.address}
+                    {errors.addressLine1}
                   </Text>
                 )}
+              </YStack>
+
+              {/* Address Line 2 (Barangay/Subdivision) */}
+              <YStack gap="$2">
+                <Text fontSize="$3" fontWeight="600" color="$gray11">
+                  Address Line 2 (Barangay/Subdivision) *
+                </Text>
+                <Input
+                  placeholder="e.g., Brgy. Poblacion, Green Valley Subd."
+                  value={addressLine2}
+                  onChangeText={(text) => {
+                    setAddressLine2(text);
+                    if (errors.addressLine2) {
+                      setErrors({ ...errors, addressLine2: '' });
+                    }
+                  }}
+                  size="$6"
+                  fontSize="$6"
+                  height={60}
+                  borderColor={errors.addressLine2 ? '#ef4444' : '$gray5'}
+                  borderWidth={errors.addressLine2 ? 2 : 1}
+                  focusStyle={{ borderColor: errors.addressLine2 ? '#ef4444' : THEME.primary, borderWidth: 2 }}
+                  backgroundColor={errors.addressLine2 ? '#fef2f2' : 'white'}
+                />
+                {errors.addressLine2 && (
+                  <Text fontSize="$3" color="#ef4444" marginTop="$1">
+                    {errors.addressLine2}
+                  </Text>
+                )}
+              </YStack>
+
+              {/* Address Line 3 (Additional Details) - Optional */}
+              <YStack gap="$2">
+                <Text fontSize="$3" fontWeight="600" color="$gray11">
+                  Address Line 3 (Additional Details)
+                </Text>
+                <Input
+                  placeholder="e.g., Near Jollibee, Beside SM Mall"
+                  value={addressLine3}
+                  onChangeText={setAddressLine3}
+                  size="$6"
+                  fontSize="$6"
+                  height={60}
+                  borderColor="$gray5"
+                  focusStyle={{ borderColor: THEME.primary, borderWidth: 2 }}
+                />
+                <Text fontSize="$2" color="$gray10">
+                  Optional: Add nearby landmarks or additional details
+                </Text>
               </YStack>
 
               {/* Province & City */}

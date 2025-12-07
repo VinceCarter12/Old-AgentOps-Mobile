@@ -1,28 +1,28 @@
 import { useState, useEffect } from 'react';
-import { ScrollView, TouchableOpacity, Alert, Linking } from 'react-native';
-import { YStack, XStack, Text, Button, Spinner, TextArea, Input } from 'tamagui';
+import { ScrollView, TouchableOpacity, Alert, Linking, StyleSheet, View } from 'react-native';
+import { YStack, XStack, Text, Spinner, TextArea } from 'tamagui';
 import {
   ArrowLeft,
   Package,
   MapPin,
   Calendar,
-  Clock,
-  User,
-  FileText,
-  Navigation,
   Truck,
   CheckCircle,
   XCircle,
   Camera,
-  AlertCircle
+  AlertCircle,
+  Navigation,
+  FileText,
+  Phone
 } from '@tamagui/lucide-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../lib/supabase';
 import { format } from 'date-fns';
-import * as Location from 'expo-location';
+import * as Haptics from 'expo-haptics';
 
-const PRIMARY_GREEN = '#58a375';
+const PRIMARY_GREEN = '#2b805c';
 
 interface DeliveryOrder {
   id: string;
@@ -36,12 +36,15 @@ interface DeliveryOrder {
   store: {
     store_name: string;
     address: string;
+    contact_person: string | null;
+    contact_number: string | null;
   };
   created_at: string;
 }
 
 export default function DeliveryDetailsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams();
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState<DeliveryOrder | null>(null);
@@ -61,7 +64,9 @@ export default function DeliveryDetailsScreen() {
           *,
           store:stores!store_id (
             store_name,
-            address
+            address,
+            contact_person,
+            contact_number
           )
         `)
         .eq('id', id)
@@ -114,6 +119,8 @@ export default function DeliveryDetailsScreen() {
   const handleNavigate = async (app: 'google' | 'waze') => {
     if (!order) return;
 
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
     try {
       const address = encodeURIComponent(order.store.address);
       let url = '';
@@ -139,8 +146,18 @@ export default function DeliveryDetailsScreen() {
     }
   };
 
+  const handleCallStore = () => {
+    if (!order?.store.contact_number) {
+      Alert.alert('No Contact Number', 'This store does not have a contact number on file');
+      return;
+    }
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Linking.openURL(`tel:${order.store.contact_number}`);
+  };
+
   const handleMarkDelivered = () => {
-    // Navigate to proof of delivery screen
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push(`/delivery/${id}/proof`);
   };
 
@@ -165,6 +182,7 @@ export default function DeliveryDetailsScreen() {
 
       Alert.alert('Success', 'Delivery marked as failed');
       setShowFailureModal(false);
+      setFailureReason('');
       fetchOrderDetails();
     } catch (error: any) {
       Alert.alert('Error', error.message);
@@ -173,315 +191,424 @@ export default function DeliveryDetailsScreen() {
     }
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusInfo = (status: string) => {
     switch (status) {
-      case 'ASSIGNED': return '#f59e0b';
-      case 'IN_TRANSIT': return '#8b5cf6';
-      case 'DELIVERED': return '#10b981';
-      case 'FAILED': return '#ef4444';
-      default: return '#6b7280';
-    }
-  };
-
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'ASSIGNED': return 'Pending';
-      case 'IN_TRANSIT': return 'In Transit';
-      case 'DELIVERED': return 'Delivered';
-      case 'FAILED': return 'Failed';
-      default: return status;
+      case 'ASSIGNED':
+        return { label: 'Pending', color: '#f59e0b', bgColor: '#fef3c7' };
+      case 'IN_TRANSIT':
+        return { label: 'In Transit', color: '#8b5cf6', bgColor: '#ede9fe' };
+      case 'DELIVERED':
+        return { label: 'Delivered', color: '#10b981', bgColor: '#d1fae5' };
+      case 'FAILED':
+        return { label: 'Failed', color: '#ef4444', bgColor: '#fee2e2' };
+      default:
+        return { label: status, color: '#6b7280', bgColor: '#f3f4f6' };
     }
   };
 
   if (loading) {
     return (
-      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor="#f9fafb">
+      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor="#f8fafc">
         <Spinner size="large" color={PRIMARY_GREEN} />
-        <Text marginTop="$4" color="#6b7280">Loading order details...</Text>
+        <Text marginTop="$4" color="#64748b" fontSize={15}>Loading order details...</Text>
       </YStack>
     );
   }
 
   if (!order) {
     return (
-      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor="#f9fafb" padding="$4">
-        <AlertCircle size={64} color="#ef4444" />
-        <Text fontSize="$6" fontWeight="700" color="#374151" marginTop="$4">
+      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor="#f8fafc" padding="$4">
+        <View style={styles.errorIconContainer}>
+          <AlertCircle size={40} color="#ef4444" />
+        </View>
+        <Text fontSize={20} fontWeight="700" color="#1e293b" marginTop="$4">
           Order Not Found
         </Text>
-        <Button marginTop="$4" onPress={() => router.back()}>
-          Go Back
-        </Button>
+        <TouchableOpacity
+          style={styles.button}
+          onPress={() => router.back()}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.buttonText}>Go Back</Text>
+        </TouchableOpacity>
       </YStack>
     );
   }
 
+  const statusInfo = getStatusInfo(order.status);
+
   return (
-    <YStack flex={1} backgroundColor="#f9fafb">
-      {/* Header */}
-      <LinearGradient
-        colors={[PRIMARY_GREEN, '#3a9970']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <YStack paddingTop="$12" paddingBottom="$5" paddingHorizontal="$4">
-          <XStack alignItems="center" gap="$3" marginBottom="$4">
-            <TouchableOpacity onPress={() => router.back()}>
-              <ArrowLeft size={24} color="white" />
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <YStack flex={1} backgroundColor="#f8fafc">
+        {/* Header */}
+        <LinearGradient
+          colors={['#1e5c44', '#2b805c']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.header, { paddingTop: insets.top + 12 }]}
+        >
+          <XStack alignItems="center" gap="$3" marginBottom="$3">
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.back();
+              }}
+              style={styles.backButton}
+              activeOpacity={0.7}
+            >
+              <ArrowLeft size={22} color="white" />
             </TouchableOpacity>
             <YStack flex={1}>
-              <Text fontSize="$7" fontWeight="900" color="white">
+              <Text fontSize={22} fontWeight="800" color="white">
                 {order.order_number}
               </Text>
-              <XStack alignItems="center" gap="$2" marginTop="$1">
-                <YStack
-                  paddingHorizontal="$2.5"
-                  paddingVertical="$1"
-                  borderRadius="$10"
-                  backgroundColor="rgba(255,255,255,0.25)"
-                >
-                  <Text fontSize="$2" fontWeight="700" color="white">
-                    {getStatusLabel(order.status)}
-                  </Text>
-                </YStack>
-              </XStack>
+              <View style={[styles.statusBadge, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
+                <Text fontSize={11} fontWeight="700" color="white">
+                  {statusInfo.label.toUpperCase()}
+                </Text>
+              </View>
             </YStack>
           </XStack>
-        </YStack>
-      </LinearGradient>
+        </LinearGradient>
 
-      <ScrollView
-        style={{ flex: 1 }}
-        showsVerticalScrollIndicator={true}
-      >
-        <YStack padding="$4" gap="$4" paddingBottom="$48">
-          {/* Store Information */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
-            <XStack alignItems="center" gap="$2" marginBottom="$2">
-              <MapPin size={20} color={PRIMARY_GREEN} />
-              <Text fontSize="$5" fontWeight="900" color="#111827">
-                Delivery Location
-              </Text>
-            </XStack>
-            <YStack gap="$2">
-              <Text fontSize="$6" fontWeight="700" color="#111827">
-                {order.store.store_name}
-              </Text>
-              <Text fontSize="$4" color="#374151" lineHeight={22} fontWeight="500">
-                {order.store.address}
-              </Text>
-            </YStack>
-            <XStack gap="$3" marginTop="$2">
-              <Button
-                flex={1}
-                backgroundColor="#4285F4"
-                onPress={() => handleNavigate('google')}
-                icon={<Navigation size={20} color="white" />}
-                height={48}
-                borderRadius="$4"
-                pressStyle={{ opacity: 0.8, scale: 0.98 }}
-              >
-                <Text color="white" fontWeight="700" fontSize="$4">Google Maps</Text>
-              </Button>
-              <Button
-                flex={1}
-                backgroundColor="#33CCFF"
-                onPress={() => handleNavigate('waze')}
-                icon={<Navigation size={20} color="white" />}
-                height={48}
-                borderRadius="$4"
-                pressStyle={{ opacity: 0.8, scale: 0.98 }}
-              >
-                <Text color="white" fontWeight="700" fontSize="$4">Waze</Text>
-              </Button>
-            </XStack>
-          </YStack>
-
-          {/* Delivery Details */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
-            <Text fontSize="$5" fontWeight="900" color="#111827" marginBottom="$2">
-              Delivery Details
-            </Text>
-
-            <XStack justifyContent="space-between" alignItems="center">
-              <XStack alignItems="center" gap="$2">
-                <Calendar size={18} color="#6b7280" />
-                <Text fontSize="$4" color="#6b7280" fontWeight="600">
-                  Delivery Date
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <YStack padding="$4" gap="$3" paddingBottom="$8">
+            {/* Store Information */}
+            <View style={styles.card}>
+              <XStack alignItems="center" gap="$2" marginBottom="$3">
+                <View style={styles.iconContainer}>
+                  <MapPin size={20} color={PRIMARY_GREEN} />
+                </View>
+                <Text fontSize={18} fontWeight="700" color="#1e293b">
+                  Delivery Location
                 </Text>
               </XStack>
-              <Text fontSize="$5" fontWeight="700" color="#111827">
-                {format(new Date(order.delivery_date), 'MMM d, yyyy')}
-              </Text>
-            </XStack>
 
-            <XStack justifyContent="space-between" alignItems="center">
-              <XStack alignItems="center" gap="$2">
-                <Package size={18} color="#6b7280" />
-                <Text fontSize="$4" color="#6b7280" fontWeight="600">
-                  Total Items
+              <YStack gap="$2" marginBottom="$3">
+                <Text fontSize={17} fontWeight="700" color="#1e293b">
+                  {order.store.store_name}
                 </Text>
-              </XStack>
-              <Text fontSize="$5" fontWeight="700" color="#111827">
-                {order.total_items} items
-              </Text>
-            </XStack>
-          </YStack>
-
-          {/* Items Description */}
-          <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
-            <XStack alignItems="center" gap="$2" marginBottom="$2">
-              <FileText size={20} color={PRIMARY_GREEN} />
-              <Text fontSize="$5" fontWeight="900" color="#111827">
-                Items to Deliver
-              </Text>
-            </XStack>
-            <Text fontSize="$5" color="#111827" lineHeight={24} fontWeight="500">
-              {order.items_description}
-            </Text>
-          </YStack>
-
-          {/* Special Instructions */}
-          {order.special_instructions && (
-            <YStack backgroundColor="#fef3c7" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#fde68a" gap="$3">
-              <XStack alignItems="center" gap="$2">
-                <AlertCircle size={20} color="#92400e" />
-                <Text fontSize="$5" fontWeight="900" color="#92400e">
-                  SPECIAL INSTRUCTIONS
+                <Text fontSize={14} color="#64748b" lineHeight={20}>
+                  {order.store.address}
                 </Text>
-              </XStack>
-              <Text fontSize="$5" color="#78350f" lineHeight={24} fontWeight="500">
-                {order.special_instructions}
-              </Text>
-            </YStack>
-          )}
-
-          {/* Delivery Notes */}
-          {order.delivery_notes && (
-            <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$3">
-              <Text fontSize="$5" fontWeight="700" color="#111827" marginBottom="$1">
-                Delivery Notes
-              </Text>
-              <Text fontSize="$5" color="#374151" lineHeight={24} fontWeight="500">
-                {order.delivery_notes}
-              </Text>
-            </YStack>
-          )}
-
-          {/* Failure Modal */}
-          {showFailureModal && (
-            <YStack backgroundColor="white" padding="$4" borderRadius="$4" borderWidth={1} borderColor="#e5e7eb" gap="$4">
-              <Text fontSize="$6" fontWeight="900" color="#111827">
-                Mark as Failed
-              </Text>
-              <YStack gap="$2.5">
-                <Text fontSize="$4" fontWeight="700" color="#374151">
-                  Failure Reason *
-                </Text>
-                <TextArea
-                  placeholder="e.g., Store closed, Unable to contact recipient..."
-                  value={failureReason}
-                  onChangeText={setFailureReason}
-                  numberOfLines={4}
-                  backgroundColor="#f9fafb"
-                  borderColor="#e5e7eb"
-                  borderWidth={1}
-                  borderRadius="$4"
-                  fontSize="$4"
-                  padding="$3.5"
-                  minHeight={100}
-                />
+                {order.store.contact_person && (
+                  <Text fontSize={13} color="#64748b">
+                    Contact: {order.store.contact_person}
+                  </Text>
+                )}
               </YStack>
-              <XStack gap="$3">
-                <Button
-                  flex={1}
-                  backgroundColor="#ef4444"
-                  onPress={handleMarkFailed}
-                  disabled={actionLoading}
-                  height={56}
-                  borderRadius="$4"
-                  pressStyle={{ opacity: 0.8, scale: 0.98 }}
+
+              <XStack gap="$2">
+                <TouchableOpacity
+                  style={[styles.navButton, { backgroundColor: '#4285F4' }]}
+                  onPress={() => handleNavigate('google')}
+                  activeOpacity={0.8}
                 >
-                  {actionLoading ? (
-                    <Spinner color="white" size="large" />
-                  ) : (
-                    <Text color="white" fontWeight="700" fontSize="$5">Confirm Failed</Text>
-                  )}
-                </Button>
-                <Button
-                  flex={1}
-                  variant="outlined"
-                  onPress={() => setShowFailureModal(false)}
-                  height={56}
-                  borderRadius="$4"
-                  pressStyle={{ opacity: 0.8, scale: 0.98 }}
+                  <Navigation size={18} color="white" />
+                  <Text fontSize={14} fontWeight="700" color="white">
+                    Google Maps
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.navButton, { backgroundColor: '#33CCFF' }]}
+                  onPress={() => handleNavigate('waze')}
+                  activeOpacity={0.8}
                 >
-                  <Text fontWeight="700" fontSize="$5">Cancel</Text>
-                </Button>
+                  <Navigation size={18} color="white" />
+                  <Text fontSize={14} fontWeight="700" color="white">
+                    Waze
+                  </Text>
+                </TouchableOpacity>
+
+                {order.store.contact_number && (
+                  <TouchableOpacity
+                    style={[styles.navButton, { backgroundColor: '#10b981', paddingHorizontal: 12 }]}
+                    onPress={handleCallStore}
+                    activeOpacity={0.8}
+                  >
+                    <Phone size={18} color="white" />
+                  </TouchableOpacity>
+                )}
               </XStack>
-            </YStack>
-          )}
+            </View>
 
-          {/* Action Buttons - Inside scrollable area */}
-          {order.status !== 'DELIVERED' && order.status !== 'FAILED' && !showFailureModal && (
-            <YStack
-              backgroundColor="white"
-              padding="$4"
-              borderRadius="$4"
-              borderWidth={1}
-              borderColor="#e5e7eb"
-              gap="$3"
-              marginTop="$4"
-            >
-              {order.status === 'ASSIGNED' && (
-                <Button
-                  backgroundColor={PRIMARY_GREEN}
-                  onPress={handleStartDelivery}
-                  disabled={actionLoading}
-                  icon={<Truck size={24} color="white" />}
-                  size="$6"
-                  height={60}
-                  borderRadius="$4"
-                  pressStyle={{ opacity: 0.8, scale: 0.98 }}
-                >
-                  {actionLoading ? (
-                    <Spinner color="white" size="large" />
-                  ) : (
-                    <Text color="white" fontWeight="900" fontSize="$6">Start Delivery</Text>
-                  )}
-                </Button>
-              )}
+            {/* Delivery Details */}
+            <View style={styles.card}>
+              <Text fontSize={18} fontWeight="700" color="#1e293b" marginBottom="$3">
+                Delivery Details
+              </Text>
 
-              {order.status === 'IN_TRANSIT' && (
-                <>
-                  <Button
-                    backgroundColor={PRIMARY_GREEN}
-                    onPress={handleMarkDelivered}
-                    icon={<Camera size={24} color="white" />}
-                    size="$6"
-                    height={60}
-                    borderRadius="$4"
-                    pressStyle={{ opacity: 0.8, scale: 0.98 }}
+              <YStack gap="$3">
+                <XStack justifyContent="space-between" alignItems="center">
+                  <XStack alignItems="center" gap="$2">
+                    <Calendar size={16} color="#64748b" />
+                    <Text fontSize={14} color="#64748b" fontWeight="500">
+                      Delivery Date
+                    </Text>
+                  </XStack>
+                  <Text fontSize={15} fontWeight="700" color="#1e293b">
+                    {format(new Date(order.delivery_date), 'MMM d, yyyy')}
+                  </Text>
+                </XStack>
+
+                <View style={styles.divider} />
+
+                <XStack justifyContent="space-between" alignItems="center">
+                  <XStack alignItems="center" gap="$2">
+                    <Package size={16} color="#64748b" />
+                    <Text fontSize={14} color="#64748b" fontWeight="500">
+                      Total Items
+                    </Text>
+                  </XStack>
+                  <Text fontSize={15} fontWeight="700" color="#1e293b">
+                    {order.total_items} items
+                  </Text>
+                </XStack>
+              </YStack>
+            </View>
+
+            {/* Items Description */}
+            <View style={styles.card}>
+              <XStack alignItems="center" gap="$2" marginBottom="$3">
+                <View style={styles.iconContainer}>
+                  <FileText size={20} color={PRIMARY_GREEN} />
+                </View>
+                <Text fontSize={18} fontWeight="700" color="#1e293b">
+                  Items to Deliver
+                </Text>
+              </XStack>
+              <Text fontSize={15} color="#374151" lineHeight={22}>
+                {order.items_description}
+              </Text>
+            </View>
+
+            {/* Special Instructions */}
+            {order.special_instructions && (
+              <View style={styles.instructionsCard}>
+                <XStack alignItems="center" gap="$2" marginBottom="$2">
+                  <AlertCircle size={20} color="#92400e" />
+                  <Text fontSize={15} fontWeight="700" color="#92400e">
+                    SPECIAL INSTRUCTIONS
+                  </Text>
+                </XStack>
+                <Text fontSize={14} color="#78350f" lineHeight={20}>
+                  {order.special_instructions}
+                </Text>
+              </View>
+            )}
+
+            {/* Failure Modal */}
+            {showFailureModal && (
+              <View style={styles.card}>
+                <Text fontSize={18} fontWeight="700" color="#1e293b" marginBottom="$3">
+                  Mark as Failed
+                </Text>
+                <YStack gap="$3">
+                  <YStack gap="$2">
+                    <Text fontSize={14} fontWeight="600" color="#475569">
+                      Failure Reason *
+                    </Text>
+                    <TextArea
+                      placeholder="e.g., Store closed, Unable to contact recipient..."
+                      value={failureReason}
+                      onChangeText={setFailureReason}
+                      numberOfLines={4}
+                      style={styles.textarea}
+                    />
+                  </YStack>
+
+                  <XStack gap="$2">
+                    <TouchableOpacity
+                      style={[styles.actionButton, { backgroundColor: '#ef4444', flex: 1 }]}
+                      onPress={handleMarkFailed}
+                      disabled={actionLoading}
+                      activeOpacity={0.8}
+                    >
+                      {actionLoading ? (
+                        <Spinner color="white" size="small" />
+                      ) : (
+                        <Text fontSize={16} fontWeight="700" color="white">
+                          Confirm Failed
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionButton, { backgroundColor: '#e2e8f0', flex: 1 }]}
+                      onPress={() => setShowFailureModal(false)}
+                      activeOpacity={0.8}
+                    >
+                      <Text fontSize={16} fontWeight="700" color="#1e293b">
+                        Cancel
+                      </Text>
+                    </TouchableOpacity>
+                  </XStack>
+                </YStack>
+              </View>
+            )}
+
+            {/* Action Buttons */}
+            {order.status !== 'DELIVERED' && order.status !== 'FAILED' && !showFailureModal && (
+              <YStack gap="$3" marginTop="$2">
+                {order.status === 'ASSIGNED' && (
+                  <TouchableOpacity
+                    style={[styles.actionButton, { backgroundColor: PRIMARY_GREEN }]}
+                    onPress={handleStartDelivery}
+                    disabled={actionLoading}
+                    activeOpacity={0.8}
                   >
-                    <Text color="white" fontWeight="900" fontSize="$6">Mark as Delivered</Text>
-                  </Button>
-                  <Button
-                    backgroundColor="#ef4444"
-                    onPress={() => setShowFailureModal(true)}
-                    icon={<XCircle size={24} color="white" />}
-                    size="$6"
-                    height={60}
-                    borderRadius="$4"
-                    pressStyle={{ opacity: 0.8, scale: 0.98 }}
-                  >
-                    <Text color="white" fontWeight="900" fontSize="$6">Mark as Failed</Text>
-                  </Button>
-                </>
-              )}
-            </YStack>
-          )}
-        </YStack>
-      </ScrollView>
-    </YStack>
+                    {actionLoading ? (
+                      <Spinner color="white" size="small" />
+                    ) : (
+                      <>
+                        <Truck size={22} color="white" />
+                        <Text fontSize={18} fontWeight="700" color="white">
+                          Start Delivery
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                )}
+
+                {order.status === 'IN_TRANSIT' && (
+                  <>
+                    <TouchableOpacity
+                      style={[styles.actionButton, { backgroundColor: PRIMARY_GREEN }]}
+                      onPress={handleMarkDelivered}
+                      activeOpacity={0.8}
+                    >
+                      <Camera size={22} color="white" />
+                      <Text fontSize={18} fontWeight="700" color="white">
+                        Mark as Delivered
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.actionButton, { backgroundColor: '#ef4444' }]}
+                      onPress={() => setShowFailureModal(true)}
+                      activeOpacity={0.8}
+                    >
+                      <XCircle size={22} color="white" />
+                      <Text fontSize={18} fontWeight="700" color="white">
+                        Mark as Failed
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </YStack>
+            )}
+          </YStack>
+        </ScrollView>
+      </YStack>
+    </>
   );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+  },
+  card: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  iconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#ecfdf5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  navButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#f1f5f9',
+  },
+  instructionsCard: {
+    backgroundColor: '#fef3c7',
+    borderRadius: 16,
+    padding: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: '#f59e0b',
+  },
+  textarea: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 16,
+    color: '#1e293b',
+    minHeight: 100,
+  },
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 16,
+    borderRadius: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  errorIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 24,
+    backgroundColor: '#fee2e2',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  button: {
+    marginTop: 24,
+    backgroundColor: PRIMARY_GREEN,
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+  },
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+});
