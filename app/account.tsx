@@ -170,7 +170,11 @@ export default function AccountScreen() {
         </LinearGradient>
 
         {/* Content */}
-        <ScrollView style={styles.contentContainer}>
+        <ScrollView
+          style={styles.contentContainer}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.content}>
             {/* Contact Information Card */}
             <View style={styles.card}>
@@ -277,7 +281,7 @@ export default function AccountScreen() {
             <Text fontSize={13} color="#94A3B8" textAlign="center" marginTop={32} fontWeight="500">
               AgentOps Mobile v1.0.0
             </Text>
-            <Text fontSize={12} color="#CBD5E1" textAlign="center" marginTop={4}>
+            <Text fontSize={12} color="#CBD5E1" textAlign="center" marginTop={4} marginBottom={insets.bottom + 20}>
               © 2025 AgentOps. All rights reserved.
             </Text>
           </View>
@@ -293,8 +297,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.background,
   },
   header: {
-    paddingBottom: 40,
-    position: 'relative',
+    paddingBottom: 20,
   },
   backButton: {
     position: 'absolute',
@@ -335,12 +338,15 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     flex: 1,
-    marginTop: -20,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingTop: 20,
+    paddingBottom: 20,
   },
   content: {
     paddingHorizontal: 16,
-    paddingTop: 20,
-    paddingBottom: 40,
+    backgroundColor: THEME.background,
   },
   card: {
     backgroundColor: THEME.cardBg,
