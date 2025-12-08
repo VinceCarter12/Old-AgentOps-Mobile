@@ -23,6 +23,9 @@ export interface Store {
   contact_person: string | null;
   current_supplier: string | null;
   address: string;
+  address_line1: string | null;
+  address_line2: string | null;
+  address_line3: string | null;
   city: string;
   province: string;
   landmark: string | null;
@@ -34,6 +37,7 @@ export interface Store {
 
   is_platinum_client: boolean;
   store_photo_url: string | null;
+  customer_type: 'PROSPECT' | 'NEW_CUSTOMER' | 'EXISTING_CUSTOMER' | null;
   status: StoreStatus;
 
   created_at: string; // TIMESTAMPTZ
@@ -49,6 +53,9 @@ export interface StoreInsert {
   contact_person?: string;
   current_supplier?: string;
   address: string;
+  address_line1?: string;
+  address_line2?: string;
+  address_line3?: string;
   city: string;
   province: string;
   landmark?: string;
@@ -57,6 +64,7 @@ export interface StoreInsert {
   gps_longitude: number;
   is_platinum_client?: boolean;
   store_photo_url?: string;
+  customer_type?: 'PROSPECT' | 'NEW_CUSTOMER' | 'EXISTING_CUSTOMER';
   status?: StoreStatus;
   captured_at: string;
   is_offline_entry?: boolean;

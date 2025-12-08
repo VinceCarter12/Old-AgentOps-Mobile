@@ -458,7 +458,7 @@ export default function AddSurveyScreen() {
         gps_latitude: location!.coords.latitude,
         gps_longitude: location!.coords.longitude,
         is_platinum_client: isPlatinum,
-        store_category: 'PROSPECT', // New stores start as prospects
+        customer_type: 'PROSPECT', // New stores start as prospects
         captured_at: new Date().toISOString(),
         is_offline_entry: !isOnline,
         created_by: session.user.id,
@@ -485,49 +485,18 @@ export default function AddSurveyScreen() {
         }
 
         payload.store_photo_url = photoUrl;
+        payload.status = 'PENDING_SALES'; // Store needs to be assigned by admin
 
-        // Insert store and get the new store ID
-        const { data: insertedStore, error: insertError } = await supabase
+        // Insert store
+        const { error: insertError } = await supabase
           .from('stores')
-          .insert([payload])
-          .select('id')
-          .single();
+          .insert([payload]);
 
         if (insertError) {
           throw insertError;
         }
 
-        // Auto-assign the store to the sales agent who created it
-        if (insertedStore && insertedStore.id) {
-          const { error: assignmentError } = await supabase
-            .from('store_assignments')
-            .insert([{
-              store_id: insertedStore.id,
-              sales_agent_id: session.user.id,
-              assigned_by: session.user.id,
-              status: 'ACTIVE',
-              notes: 'Auto-assigned upon store creation'
-            }]);
-
-          if (assignmentError) {
-            console.error('Auto-assignment error:', assignmentError);
-            // Don't throw - store was created successfully, just log the error
-            Alert.alert(
-              'Store Created',
-              'Store was created successfully, but auto-assignment failed. Please contact admin.',
-              [{ text: 'OK', onPress: () => router.back() }]
-            );
-            return;
-          }
-
-          // Update store status to ACTIVE
-          await supabase
-            .from('stores')
-            .update({ status: 'ACTIVE' })
-            .eq('id', insertedStore.id);
-        }
-
-        Alert.alert('Success', 'Store added and assigned to you successfully!', [
+        Alert.alert('Success', 'Store survey submitted successfully! Admin will assign it to a sales agent.', [
           {
             text: 'OK',
             onPress: () => router.back(),
@@ -553,8 +522,8 @@ export default function AddSurveyScreen() {
             contact_number: payload.contact_number || null,
             remarks: payload.remarks || null,
             store_photo_base64: imageBase64 || null,
-            store_category: 'PROSPECT', // New stores start as prospects
-            status: 'ACTIVE',
+            customer_type: 'PROSPECT', // New stores start as prospects
+            status: 'PENDING_SALES', // Waiting for sales agent assignment
           });
 
           Alert.alert(

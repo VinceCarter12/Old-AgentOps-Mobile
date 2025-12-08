@@ -37,6 +37,9 @@ export interface PendingSurvey {
   surveyor_id: string;
   store_name: string;
   address: string | null;
+  address_line1: string | null;
+  address_line2: string | null;
+  address_line3: string | null;
   city: string | null;
   province: string | null;
   landmark: string | null;
@@ -46,6 +49,7 @@ export interface PendingSurvey {
   contact_number: string | null;
   remarks: string | null;
   store_photo_base64: string | null;
+  customer_type: string;
   status: string;
   sync_status: 'pending' | 'syncing' | 'failed' | 'synced';
   error_message?: string;
@@ -106,6 +110,9 @@ class OfflineSyncService {
           surveyor_id TEXT NOT NULL,
           store_name TEXT NOT NULL,
           address TEXT,
+          address_line1 TEXT,
+          address_line2 TEXT,
+          address_line3 TEXT,
           city TEXT,
           province TEXT,
           landmark TEXT,
@@ -115,6 +122,7 @@ class OfflineSyncService {
           contact_number TEXT,
           remarks TEXT,
           store_photo_base64 TEXT,
+          customer_type TEXT NOT NULL DEFAULT 'PROSPECT',
           status TEXT NOT NULL,
           sync_status TEXT DEFAULT 'pending',
           error_message TEXT
@@ -254,16 +262,17 @@ class OfflineSyncService {
 
     await this.db.runAsync(
       `INSERT INTO pending_surveys (
-        id, timestamp, surveyor_id, store_name, address, city, province,
-        landmark, gps_latitude, gps_longitude, contact_person, contact_number,
-        remarks, store_photo_base64, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, timestamp, surveyor_id, store_name, address, address_line1, address_line2,
+        address_line3, city, province, landmark, gps_latitude, gps_longitude,
+        contact_person, contact_number, remarks, store_photo_base64, customer_type, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id, survey.timestamp, survey.surveyor_id, survey.store_name,
-        survey.address, survey.city, survey.province, survey.landmark,
+        survey.address, survey.address_line1, survey.address_line2, survey.address_line3,
+        survey.city, survey.province, survey.landmark,
         survey.gps_latitude, survey.gps_longitude, survey.contact_person,
         survey.contact_number, survey.remarks, survey.store_photo_base64,
-        survey.status
+        survey.customer_type, survey.status
       ]
     );
 
@@ -356,9 +365,12 @@ class OfflineSyncService {
     const { error } = await supabase
       .from('stores')
       .insert({
-        surveyor_id: survey.surveyor_id,
+        created_by: survey.surveyor_id,
         store_name: survey.store_name,
         address: survey.address,
+        address_line1: survey.address_line1,
+        address_line2: survey.address_line2,
+        address_line3: survey.address_line3,
         city: survey.city,
         province: survey.province,
         landmark: survey.landmark,
@@ -368,6 +380,7 @@ class OfflineSyncService {
         contact_number: survey.contact_number,
         remarks: survey.remarks,
         store_photo_url: photoUrl,
+        customer_type: survey.customer_type,
         status: survey.status,
       });
 

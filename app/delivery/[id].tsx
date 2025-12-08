@@ -49,6 +49,13 @@ interface DeliveryOrder {
     contact_person: string | null;
     contact_number: string | null;
   };
+  vehicle?: {
+    plate_number: string;
+    truck_capacity: number;
+  } | null;
+  helper?: {
+    name: string;
+  } | null;
   created_at: string;
 }
 
@@ -77,6 +84,13 @@ export default function DeliveryDetailsScreen() {
             address,
             contact_person,
             contact_number
+          ),
+          vehicle:vehicles!vehicle_id (
+            plate_number,
+            truck_capacity
+          ),
+          helper:helpers!helper_id (
+            name
           )
         `)
         .eq('id', id)
@@ -365,6 +379,54 @@ export default function DeliveryDetailsScreen() {
                 </View>
               </YStack>
             </View>
+
+            {/* Vehicle & Helper Info */}
+            {(order.vehicle || order.helper) && (
+              <View style={styles.card}>
+                <Text fontSize={13} fontWeight="700" color="#64748b" letterSpacing={0.3} marginBottom="$3">
+                  TRIP DETAILS
+                </Text>
+
+                <YStack gap="$2.5">
+                  {order.vehicle && (
+                    <View style={styles.infoRow}>
+                      <XStack alignItems="center" gap="$2">
+                        <View style={styles.infoIconContainer}>
+                          <Truck size={16} color={PRIMARY_GREEN} />
+                        </View>
+                        <YStack flex={1}>
+                          <Text fontSize={13} color="#64748b" fontWeight="600">
+                            Vehicle
+                          </Text>
+                          <Text fontSize={11} color="#94a3b8" fontWeight="500">
+                            {order.vehicle.truck_capacity.toFixed(1)} m³ capacity
+                          </Text>
+                        </YStack>
+                      </XStack>
+                      <Text fontSize={14} fontWeight="800" color="#1e293b">
+                        {order.vehicle.plate_number}
+                      </Text>
+                    </View>
+                  )}
+
+                  {order.helper && (
+                    <View style={styles.infoRow}>
+                      <XStack alignItems="center" gap="$2">
+                        <View style={styles.infoIconContainer}>
+                          <FileText size={16} color={PRIMARY_GREEN} />
+                        </View>
+                        <Text fontSize={13} color="#64748b" fontWeight="600">
+                          Helper
+                        </Text>
+                      </XStack>
+                      <Text fontSize={14} fontWeight="800" color="#1e293b">
+                        {order.helper.name}
+                      </Text>
+                    </View>
+                  )}
+                </YStack>
+              </View>
+            )}
 
             {/* Items Description */}
             <View style={styles.card}>
