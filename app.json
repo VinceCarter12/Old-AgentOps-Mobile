@@ -4,7 +4,7 @@
     "slug": "agentops-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icons/oracle-icon-app.png",
+    "icon": "./assets/icons/app-icon.png",
     "scheme": "agentops",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -23,14 +23,11 @@
       "package": "com.agentops.mobile",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/icons/oracle-icon-app.png"
+        "backgroundColor": "#2b805c",
+        "foregroundImage": "./assets/icons/app-icon.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "navigationBar": {
-        "visible": "leanback"
-      },
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
@@ -42,14 +39,14 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/icons/oracle-icon-app.png"
+      "favicon": "./assets/icons/app-icon.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icons/oracle-icon-app.png",
+          "image": "./assets/icons/app-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
@@ -71,7 +68,9 @@
         {
           "locationAlwaysAndWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location to capture GPS coordinates of store locations."
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
