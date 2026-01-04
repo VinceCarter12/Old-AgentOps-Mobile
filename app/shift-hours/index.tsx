@@ -19,7 +19,9 @@ import * as Location from 'expo-location';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { supabase } from '../../lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
 import { LinearGradient } from 'expo-linear-gradient';
+import { startGPSTracking, stopGPSTracking, startPeriodicSync, stopPeriodicSync, getQueueSize, forceSyncNow, getQueuedPoints } from '../../services/gpsTracking';
 
 const THEME = {
   primary: '#58a375',
@@ -59,41 +61,128 @@ export default function ShiftHoursScreen() {
   const [isOnline, setIsOnline] = useState(true);
   const [userId, setUserId] = useState<string>('');
   const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [gpsQueueSize, setGpsQueueSize] = useState(0);
+  const [lastOnlineState, setLastOnlineState] = useState(true);
+  const [initializing, setInitializing] = useState(true);
 
   useEffect(() => {
     initialize();
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+
+    // Update GPS queue size every 5 seconds
+    const queueTimer = setInterval(async () => {
+      const size = await getQueueSize();
+      setGpsQueueSize(size);
+    }, 5000);
+
+    // Start periodic sync for GPS points
+    startPeriodicSync();
+
+    // Listen for network changes and auto-sync when internet returns
+    const unsubscribe = NetInfo.addEventListener(state => {
+      const isOnlineNow = state.isConnected ?? false;
+
+      // If we just came back online and have queued GPS points, sync them
+      if (!lastOnlineState && isOnlineNow && gpsQueueSize > 0) {
+        console.log('🌐 Internet restored! Auto-syncing GPS points...');
+        forceSyncNow().then(success => {
+          if (success) {
+            console.log('✅ Auto-sync completed');
+          }
+        });
+      }
+
+      setLastOnlineState(isOnlineNow);
+      setIsOnline(isOnlineNow);
+    });
+
+    return () => {
+      clearInterval(timer);
+      clearInterval(queueTimer);
+      stopPeriodicSync();
+      unsubscribe();
+    };
+  }, [lastOnlineState, gpsQueueSize]);
 
   const initialize = async () => {
     try {
-      // Get user ID
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
+      setInitializing(true);
+
+      // STEP 1: Load cached data FIRST for instant UI display
+      const cachedUserId = await AsyncStorage.getItem('cached_user_id');
+      const today = new Date().toISOString().split('T')[0];
+      const cachedAttendance = await AsyncStorage.getItem(`attendance_${today}`);
+
+      if (cachedUserId) {
+        setUserId(cachedUserId);
+        if (cachedAttendance) {
+          setTodayAttendance(JSON.parse(cachedAttendance));
+        }
+        // Show UI immediately with cached data
+        setLoading(false);
+        setInitializing(false);
+      }
+
+      let userIntId: string | null = cachedUserId;
+
+      // STEP 2: Run independent operations in parallel
+      const [netInfo, biometricCheck] = await Promise.all([
+        NetInfo.fetch(),
+        Promise.all([
+          LocalAuthentication.hasHardwareAsync(),
+          LocalAuthentication.isEnrolledAsync()
+        ]).then(([compatible, enrolled]) => {
+          setBiometricAvailable(compatible && enrolled);
+          return true;
+        }).catch(() => false),
+        // Start location and permissions in background
+        requestPermissions().catch(() => {}),
+        getCurrentLocation().catch(() => {})
+      ]);
+
+      const isConnected = netInfo.isConnected;
+
+      // STEP 3: Try to sync with server if online (in background)
+      if (isConnected) {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+
+          if (session?.user) {
+            const { data: profile } = await supabase
+              .from('users')
+              .select('id')
+              .eq('email', session.user.email)
+              .single();
+
+            if (profile) {
+              userIntId = profile.id.toString();
+              setUserId(userIntId);
+              await AsyncStorage.setItem('cached_user_id', userIntId);
+              setIsOnline(true);
+
+              // Load fresh attendance data
+              await loadTodayAttendance(userIntId);
+            }
+          }
+        } catch (error) {
+          // Stay with cached data if online fetch fails
+          setIsOnline(false);
+        }
+      } else {
+        setIsOnline(false);
+      }
+
+      // Validate we have user ID
+      if (!userIntId) {
         Alert.alert('Error', 'Please login first');
         router.replace('/');
-        return;
       }
-      setUserId(user.id);
-
-      // Check biometric availability
-      const compatible = await LocalAuthentication.hasHardwareAsync();
-      const enrolled = await LocalAuthentication.isEnrolledAsync();
-      setBiometricAvailable(compatible && enrolled);
-
-      // Request permissions
-      await requestPermissions();
-
-      // Get current location
-      await getCurrentLocation();
-
-      // Load today's attendance
-      await loadTodayAttendance(user.id);
     } catch (error) {
       console.error('Initialization error:', error);
-    } finally {
+      setIsOnline(false);
       setLoading(false);
+    } finally {
+      setInitializing(false);
     }
   };
 
@@ -128,23 +217,48 @@ export default function ShiftHoursScreen() {
     try {
       const today = new Date().toISOString().split('T')[0];
 
-      const { data, error } = await supabase
-        .from('daily_attendance')
-        .select('*')
-        .eq('user_id', uid)
-        .eq('work_date', today)
-        .single();
+      // Always try to load from cache first
+      const localData = await AsyncStorage.getItem(`attendance_${today}`);
+      if (localData) {
+        setTodayAttendance(JSON.parse(localData));
+      }
 
-      if (error && error.code !== 'PGRST116') {
-        console.error('Error loading attendance:', error);
+      // Check network connectivity before attempting online query
+      const netInfo = await NetInfo.fetch();
+
+      if (!netInfo.isConnected) {
+        // Offline - use cached data only
         setIsOnline(false);
-        const localData = await AsyncStorage.getItem(`attendance_${today}`);
-        if (localData) {
-          setTodayAttendance(JSON.parse(localData));
+        return;
+      }
+
+      // Online - try to fetch fresh data from Supabase
+      try {
+        const { data, error } = await supabase
+          .from('attendance')
+          .select('*')
+          .eq('user_id', uid)
+          .eq('work_date', today)
+          .single();
+
+        if (error && error.code !== 'PGRST116') {
+          // Error but not "no rows" - stay with cached data
+          console.error('Error loading attendance:', error);
+          setIsOnline(false);
+        } else {
+          // Successfully loaded from server
+          setTodayAttendance(data);
+          setIsOnline(true);
+
+          // Update cache with fresh data
+          if (data) {
+            await AsyncStorage.setItem(`attendance_${today}`, JSON.stringify(data));
+          }
         }
-      } else {
-        setTodayAttendance(data);
-        setIsOnline(true);
+      } catch (error) {
+        // Network error - stay with cached data
+        console.log('Network error, using cached data:', error);
+        setIsOnline(false);
       }
     } catch (error) {
       console.error('Load attendance error:', error);
@@ -195,10 +309,12 @@ export default function ShiftHoursScreen() {
   };
 
   const executeClockIn = async () => {
+    console.log('⏰ Execute Clock In called');
     setLoading(true);
     try {
       const today = new Date().toISOString().split('T')[0];
       const now = new Date().toISOString();
+      console.log('📅 Clock in - Date:', today, 'Time:', now, 'User ID:', userId);
 
       const attendanceRecord: AttendanceRecord = {
         user_id: userId,
@@ -208,23 +324,41 @@ export default function ShiftHoursScreen() {
         clock_in_long: location?.lng,
       };
 
+      console.log('📝 Inserting attendance record to Supabase...');
       const { data, error } = await supabase
-        .from('daily_attendance')
+        .from('attendance')
         .insert([attendanceRecord])
         .select()
         .single();
 
+      console.log('📊 Supabase response - Error:', error ? 'YES' : 'NO', 'Data:', data ? 'YES' : 'NO');
+
       if (error) {
-        console.error('Clock in error:', error);
+        console.error('❌ Clock in error:', error);
         await AsyncStorage.setItem(`attendance_${today}`, JSON.stringify(attendanceRecord));
         await AsyncStorage.setItem('pending_clock_in', JSON.stringify(attendanceRecord));
         setIsOnline(false);
         setTodayAttendance(attendanceRecord);
         Alert.alert('Success (Offline)', 'Clocked in successfully! Will sync when online.');
+
+        // Start GPS tracking even if offline
+        const gpsStarted = await startGPSTracking(parseInt(userId), 0); // Use temp ID 0 for offline
+        if (!gpsStarted) {
+          Alert.alert('Warning', 'GPS tracking could not start. Please check permissions.');
+        }
       } else {
         setTodayAttendance(data);
         setIsOnline(true);
-        Alert.alert('Success', 'Clocked in successfully!');
+
+        // Start GPS tracking with actual attendance ID
+        const attendanceId = typeof data.id === 'string' ? parseInt(data.id) : data.id;
+        console.log('Starting GPS tracking - User ID:', userId, 'Attendance ID:', attendanceId);
+        const gpsStarted = await startGPSTracking(parseInt(userId), attendanceId);
+        if (gpsStarted) {
+          Alert.alert('Success', 'Clocked in successfully! GPS tracking started.');
+        } else {
+          Alert.alert('Partial Success', 'Clocked in but GPS tracking failed. Please check permissions.');
+        }
       }
     } catch (error) {
       console.error('Clock in error:', error);
@@ -278,7 +412,7 @@ export default function ShiftHoursScreen() {
 
       if (todayAttendance?.id) {
         const { data, error } = await supabase
-          .from('daily_attendance')
+          .from('attendance')
           .update(updateData)
           .eq('id', todayAttendance.id)
           .select()
@@ -291,11 +425,17 @@ export default function ShiftHoursScreen() {
           await AsyncStorage.setItem('pending_clock_out', JSON.stringify(updatedRecord));
           setTodayAttendance(updatedRecord);
           setIsOnline(false);
-          Alert.alert('Success (Offline)', 'Clocked out successfully! Will sync when online.');
+
+          // Stop GPS tracking
+          await stopGPSTracking();
+          Alert.alert('Success (Offline)', 'Clocked out successfully! GPS tracking stopped. Will sync when online.');
         } else {
           setTodayAttendance(data);
           setIsOnline(true);
-          Alert.alert('Success', 'Clocked out successfully!');
+
+          // Stop GPS tracking
+          await stopGPSTracking();
+          Alert.alert('Success', 'Clocked out successfully! GPS tracking stopped.');
         }
       } else {
         const updatedRecord = { ...todayAttendance, ...updateData };
@@ -326,11 +466,42 @@ export default function ShiftHoursScreen() {
     return `${hours}h ${minutes}m`;
   };
 
+  // Initial loading screen - show while app is initializing
+  if (initializing) {
+    return (
+      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
+        <LinearGradient
+          colors={[THEME.primary, THEME.primaryDark]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            width: 100,
+            height: 100,
+            borderRadius: 50,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: 20,
+          }}
+        >
+          <Clock size={48} color="#ffffff" />
+        </LinearGradient>
+        <Spinner size="large" color={THEME.primary} />
+        <Text marginTop="$4" color={THEME.textSecondary} fontSize="$5" fontWeight="600">
+          Loading Shift Hours...
+        </Text>
+        <Text marginTop="$2" color={THEME.textSecondary} fontSize="$3" opacity={0.7}>
+          Please wait
+        </Text>
+      </YStack>
+    );
+  }
+
+  // Action loading (clock in/out) - overlay on existing UI
   if (loading) {
     return (
       <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
         <Spinner size="large" color={THEME.primary} />
-        <Text marginTop="$4" color={THEME.textSecondary} fontSize="$5">Loading shift hours...</Text>
+        <Text marginTop="$4" color={THEME.textSecondary} fontSize="$5">Processing...</Text>
       </YStack>
     );
   }
@@ -601,6 +772,29 @@ export default function ShiftHoursScreen() {
                     Offline Mode - Will sync when online
                   </Text>
                 </XStack>
+              </Card>
+            )}
+
+            {/* GPS Status Info - Show queue status */}
+            {isClockedIn && (
+              <Card backgroundColor="#e0f2fe" padding="$3" borderRadius="$4" marginTop="$2">
+                <YStack gap="$2">
+                  <XStack alignItems="center" justifyContent="space-between">
+                    <Text color="#0369a1" fontSize="$3" fontWeight="600">
+                      GPS Tracking: Active
+                    </Text>
+                    <Text color="#0369a1" fontSize="$2" fontWeight="600">
+                      {gpsQueueSize} queued
+                    </Text>
+                  </XStack>
+                  <Text color="#0369a1" fontSize="$1">
+                    {gpsQueueSize > 0
+                      ? isOnline
+                        ? '🌐 Syncing GPS points automatically...'
+                        : '📵 Offline - GPS points will sync when internet returns'
+                      : '✓ All GPS points synced'}
+                  </Text>
+                </YStack>
               </Card>
             )}
           </YStack>

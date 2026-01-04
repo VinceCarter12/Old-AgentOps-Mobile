@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../lib/types';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const THEME = {
   primary: '#58a375',
@@ -26,34 +28,119 @@ export default function AccountScreen() {
   const insets = useSafeAreaInsets();
   const [user, setUser] = useState<Profile | null>(null);
   const [email, setEmail] = useState<string>('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [initializing, setInitializing] = useState(true);
+  const isOnline = useNetworkStatus();
 
   useEffect(() => {
     fetchUserData();
-  }, []);
+  }, [isOnline]);
 
   const fetchUserData = async () => {
+    setInitializing(true);
+
+    // Check network status FIRST before any Supabase calls
+    if (!isOnline) {
+      // Load from cache when offline (no error logging - this is expected)
+      try {
+        const cachedUser = await AsyncStorage.getItem('cached_user_profile');
+        const cachedEmail = await AsyncStorage.getItem('cached_user_email');
+
+        if (cachedUser) {
+          setUser(JSON.parse(cachedUser));
+        }
+        if (cachedEmail) {
+          setEmail(cachedEmail);
+        }
+      } catch (cacheError) {
+        // Silent failure - expected when offline
+      }
+      setLoading(false);
+      setInitializing(false);
+      return;
+    }
+
+    // Only proceed with network calls if online
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
+      if (!session) {
+        setLoading(false);
+        setInitializing(false);
+        return;
+      }
 
       setEmail(session.user.email || '');
 
-      const { data: profile } = await supabase
-        .from('profiles')
+      const { data: userData, error } = await supabase
+        .from('users')
         .select('*')
-        .eq('id', session.user.id)
+        .eq('email', session.user.email)
         .single();
 
-      if (profile) {
-        setUser(profile);
+      if (error) {
+        // Load from cache on error
+        try {
+          const cachedUser = await AsyncStorage.getItem('cached_user_profile');
+          const cachedEmail = await AsyncStorage.getItem('cached_user_email');
+
+          if (cachedUser) {
+            setUser(JSON.parse(cachedUser));
+          }
+          if (cachedEmail) {
+            setEmail(cachedEmail);
+          }
+        } catch (cacheError) {
+          // Silent - cache may not exist yet
+        }
+      } else if (userData) {
+        // Map users table fields to profile format
+        const profileData = {
+          id: userData.id,
+          email: userData.email,
+          full_name: userData.name,
+          role: userData.role.toLowerCase(),
+          avatar_url: userData.avatar,
+          phone_number: null, // users table doesn't have phone_number
+        };
+        setUser(profileData);
+        // Cache user data
+        try {
+          await AsyncStorage.setItem('cached_user_profile', JSON.stringify(profileData));
+          await AsyncStorage.setItem('cached_user_email', session.user.email || '');
+        } catch (cacheError) {
+          // Silent - caching is optional
+        }
       }
     } catch (error: any) {
-      console.error('Error fetching user data:', error.message);
+      // Load from cache on error
+      try {
+        const cachedUser = await AsyncStorage.getItem('cached_user_profile');
+        const cachedEmail = await AsyncStorage.getItem('cached_user_email');
+
+        if (cachedUser) {
+          setUser(JSON.parse(cachedUser));
+        }
+        if (cachedEmail) {
+          setEmail(cachedEmail);
+        }
+      } catch (cacheError) {
+        // Silent - cache may not exist yet
+      }
+    } finally {
+      setLoading(false);
+      setInitializing(false);
     }
   };
 
   const handleLogout = async () => {
+    if (!isOnline) {
+      Alert.alert(
+        'Offline',
+        'You cannot logout while offline. Please connect to the internet and try again.'
+      );
+      return;
+    }
+
     Alert.alert(
       'Logout',
       'Are you sure you want to logout?',
@@ -117,6 +204,38 @@ export default function AccountScreen() {
         return '#6B7280';
     }
   };
+
+  // Initial loading screen
+  if (initializing) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
+          <LinearGradient
+            colors={[THEME.primary, THEME.primaryDark]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              width: 100,
+              height: 100,
+              borderRadius: 50,
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginBottom: 20,
+            }}
+          >
+            <User size={48} color="#ffffff" />
+          </LinearGradient>
+          <Text color={THEME.textSecondary} fontSize="$5" fontWeight="600">
+            Loading Account...
+          </Text>
+          <Text marginTop="$2" color={THEME.textSecondary} fontSize="$3" opacity={0.7}>
+            Please wait
+          </Text>
+        </YStack>
+      </>
+    );
+  }
 
   return (
     <>

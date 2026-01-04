@@ -20,6 +20,7 @@ import { useRouter, Stack } from 'expo-router';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import NetInfo from '@react-native-community/netinfo';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../lib/supabase';
 import { StoreInsert } from '../../lib/types';
 import { decode } from 'base64-arraybuffer';
@@ -438,30 +439,65 @@ export default function AddSurveyScreen() {
         return;
       }
 
+      // Get user info for surveyor details
+      let userData: { id: number; name: string } | null = null;
+
+      if (isOnline) {
+        // Fetch from Supabase when online
+        const { data } = await supabase
+          .from('users')
+          .select('id, name')
+          .eq('email', session.user.email)
+          .single();
+
+        userData = data;
+
+        // Cache user info for offline use
+        if (userData) {
+          await AsyncStorage.setItem('cached_user_info', JSON.stringify(userData));
+        }
+      } else {
+        // Load from cache when offline
+        const cachedData = await AsyncStorage.getItem('cached_user_info');
+        if (cachedData) {
+          userData = JSON.parse(cachedData);
+        }
+      }
+
+      if (!userData) {
+        Alert.alert(
+          'Error',
+          isOnline
+            ? 'Failed to fetch user information.'
+            : 'No cached user information. Please connect to internet at least once.'
+        );
+        setLoading(false);
+        return;
+      }
+
       // Combine address lines for backward compatibility
       const fullAddress = `${addressLine1.trim()}${addressLine2.trim() ? ', ' + addressLine2.trim() : ''}${addressLine3.trim() ? ', ' + addressLine3.trim() : ''}`
 
-      const payload: StoreInsert = {
+      const payload = {
         store_name: storeName.trim(),
-        owner_name: ownerName.trim() || undefined,
+        owner_name: ownerName.trim() || null,
         contact_number: contactNumber.trim(),
-        contact_person: contactPerson.trim() || undefined,
-        current_supplier: currentSupplier.trim() || undefined,
-        address: fullAddress, // Combined for backward compatibility
+        contact_person: contactPerson.trim() || null,
+        current_supplier: currentSupplier.trim() || null,
+        address: fullAddress,
         address_line1: addressLine1.trim(),
         address_line2: addressLine2.trim(),
-        address_line3: addressLine3.trim() || undefined,
+        address_line3: addressLine3.trim() || null,
         city: city.trim(),
         province: province.trim(),
-        landmark: landmark.trim() || undefined,
-        remarks: remarks.trim() || undefined,
+        landmark: landmark.trim() || null,
+        remarks: remarks.trim() || null,
         gps_latitude: location!.coords.latitude,
         gps_longitude: location!.coords.longitude,
         is_platinum_client: isPlatinum,
-        customer_type: 'PROSPECT', // New stores start as prospects
+        surveyor_id: userData.id,
+        surveyor_name: userData.name,
         captured_at: new Date().toISOString(),
-        is_offline_entry: !isOnline,
-        created_by: session.user.id,
       };
 
       if (isOnline) {
@@ -470,7 +506,7 @@ export default function AddSurveyScreen() {
         if (imageBase64) {
           const fileName = `${session.user.id}/${Date.now()}.jpg`;
           const { error: uploadError } = await supabase.storage
-            .from('store-photos')
+            .from('survey-photos')
             .upload(fileName, decode(imageBase64), {
               contentType: 'image/jpeg',
             });
@@ -479,24 +515,27 @@ export default function AddSurveyScreen() {
             console.error('Photo upload error:', uploadError);
             Alert.alert('Warning', 'Photo upload failed, but survey will be saved without photo.');
           } else {
-            const { data: urlData } = supabase.storage.from('store-photos').getPublicUrl(fileName);
+            const { data: urlData } = supabase.storage.from('survey-photos').getPublicUrl(fileName);
             photoUrl = urlData.publicUrl;
           }
         }
 
-        payload.store_photo_url = photoUrl;
-        payload.status = 'PENDING_SALES'; // Store needs to be assigned by admin
+        // Add photo URL to payload if uploaded
+        const surveyPayload = {
+          ...payload,
+          store_photo_url: photoUrl || null,
+        };
 
-        // Insert store
+        // Insert survey
         const { error: insertError } = await supabase
-          .from('stores')
-          .insert([payload]);
+          .from('surveys')
+          .insert([surveyPayload]);
 
         if (insertError) {
           throw insertError;
         }
 
-        Alert.alert('Success', 'Store survey submitted successfully! Admin will assign it to a sales agent.', [
+        Alert.alert('Success', 'Survey submitted successfully! Admin will review it.', [
           {
             text: 'OK',
             onPress: () => router.back(),
@@ -507,23 +546,27 @@ export default function AddSurveyScreen() {
         try {
           await offlineSyncService.queueSurvey({
             timestamp: Date.now(),
-            surveyor_id: session.user.id,
+            surveyor_id: userData.id,
+            surveyor_name: userData.name,
             store_name: payload.store_name,
+            owner_name: payload.owner_name,
             address: payload.address,
             address_line1: payload.address_line1,
             address_line2: payload.address_line2,
-            address_line3: payload.address_line3 || null,
+            address_line3: payload.address_line3,
             city: payload.city,
             province: payload.province,
-            landmark: payload.landmark || null,
+            landmark: payload.landmark,
             gps_latitude: payload.gps_latitude,
             gps_longitude: payload.gps_longitude,
-            contact_person: payload.contact_person || null,
-            contact_number: payload.contact_number || null,
-            remarks: payload.remarks || null,
+            contact_person: payload.contact_person,
+            contact_number: payload.contact_number,
+            current_supplier: payload.current_supplier,
+            remarks: payload.remarks,
+            is_platinum_client: payload.is_platinum_client,
             store_photo_base64: imageBase64 || null,
-            customer_type: 'PROSPECT', // New stores start as prospects
-            status: 'PENDING_SALES', // Waiting for sales agent assignment
+            customer_type: 'PROSPECT',
+            status: 'PENDING',
           });
 
           Alert.alert(
@@ -614,7 +657,7 @@ export default function AddSurveyScreen() {
                   Store Name *
                 </Text>
                 <Input
-                  placeholder="Enter store name"
+                  placeholder="Store name"
                   value={storeName}
                   onChangeText={(text) => {
                     setStoreName(text);
@@ -643,7 +686,7 @@ export default function AddSurveyScreen() {
                   Owner Name
                 </Text>
                 <Input
-                  placeholder="Enter owner name"
+                  placeholder="Owner name"
                   value={ownerName}
                   onChangeText={setOwnerName}
                   size="$6"
@@ -660,7 +703,7 @@ export default function AddSurveyScreen() {
                   Contact Number *
                 </Text>
                 <Input
-                  placeholder="09XXXXXXXXX or +639XXXXXXXXX"
+                  placeholder="Phone number"
                   value={contactNumber}
                   onChangeText={(text) => {
                     setContactNumber(text);
@@ -690,7 +733,7 @@ export default function AddSurveyScreen() {
                   Contact Person
                 </Text>
                 <Input
-                  placeholder="Name of person to contact"
+                  placeholder="Contact person"
                   value={contactPerson}
                   onChangeText={setContactPerson}
                   size="$6"
@@ -707,7 +750,7 @@ export default function AddSurveyScreen() {
                   Current Supplier
                 </Text>
                 <Input
-                  placeholder="Current product supplier"
+                  placeholder="Supplier"
                   value={currentSupplier}
                   onChangeText={setCurrentSupplier}
                   size="$6"
@@ -783,7 +826,7 @@ export default function AddSurveyScreen() {
                   Address Line 1 (Street/Building) *
                 </Text>
                 <Input
-                  placeholder="e.g., 123 Rizal Street, Bldg. Name"
+                  placeholder="Street address"
                   value={addressLine1}
                   onChangeText={(text) => {
                     setAddressLine1(text);
@@ -812,7 +855,7 @@ export default function AddSurveyScreen() {
                   Address Line 2 (Barangay/Subdivision) *
                 </Text>
                 <Input
-                  placeholder="e.g., Brgy. Poblacion, Green Valley Subd."
+                  placeholder="Barangay/Subdivision"
                   value={addressLine2}
                   onChangeText={(text) => {
                     setAddressLine2(text);
@@ -841,7 +884,7 @@ export default function AddSurveyScreen() {
                   Address Line 3 (Additional Details)
                 </Text>
                 <Input
-                  placeholder="e.g., Near Jollibee, Beside SM Mall"
+                  placeholder="Nearby landmarks"
                   value={addressLine3}
                   onChangeText={setAddressLine3}
                   size="$6"
@@ -916,7 +959,7 @@ export default function AddSurveyScreen() {
                   Nearby Landmark
                 </Text>
                 <Input
-                  placeholder="Notable landmark nearby"
+                  placeholder="Landmark"
                   value={landmark}
                   onChangeText={setLandmark}
                   size="$6"
@@ -933,7 +976,7 @@ export default function AddSurveyScreen() {
                   Remarks / Notes
                 </Text>
                 <Input
-                  placeholder="Additional notes or observations"
+                  placeholder="Notes"
                   value={remarks}
                   onChangeText={setRemarks}
                   size="$6"

@@ -34,6 +34,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -66,12 +67,16 @@ export default function LoginScreen() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
         router.replace('/dashboard');
+      } else {
+        setInitializing(false);
       }
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {
         router.replace('/dashboard');
+      } else {
+        setInitializing(false);
       }
     });
 
@@ -99,6 +104,34 @@ export default function LoginScreen() {
     }
     // If successful, the useEffect hook will handle the redirect
   };
+
+  // Loading screen while checking authentication
+  if (initializing) {
+    return (
+      <LinearGradient
+        colors={['#0a0f0d', '#1a3a2e', '#16423c', '#0a2f26']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ flex: 1 }}
+      >
+        <StatusBar style="light" />
+        <YStack flex={1} justifyContent="center" alignItems="center" gap="$4">
+          <YStack alignItems="center" gap="$3">
+            <Text fontSize="$9" fontWeight="800" color="white" letterSpacing={0}>
+              OPC
+            </Text>
+            <Spinner size="large" color="#58a375" />
+            <Text fontSize="$5" fontWeight="600" color="white" marginTop="$2">
+              Loading...
+            </Text>
+            <Text fontSize="$3" color="rgba(255,255,255,0.6)" fontWeight="500">
+              Please wait
+            </Text>
+          </YStack>
+        </YStack>
+      </LinearGradient>
+    );
+  }
 
   return (
     <LinearGradient
@@ -173,30 +206,13 @@ export default function LoginScreen() {
                 gap="$5"
               >
                 {/* Logo & Header Section */}
-                <YStack alignItems="center" gap="$3" marginBottom="$2">
-                  <YStack
-                    width={keyboardVisible ? 80 : 100}
-                    height={keyboardVisible ? 80 : 100}
-                    borderRadius={24}
-                    overflow="hidden"
-                    borderWidth={3}
-                    borderColor="rgba(88, 163, 117, 0.3)"
-                  >
-                    <LinearGradient
-                      colors={['#58a375', '#3a9970', '#2b805c']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}
-                    >
-                      <Rocket size={keyboardVisible ? 38 : 50} color="white" />
-                    </LinearGradient>
-                  </YStack>
-                  <YStack alignItems="center" gap="$2">
-                    <Text fontSize="$11" fontWeight="900" color="white" letterSpacing={-1}>
-                      AgentOps
+                <YStack alignItems="center" gap="$2" marginBottom="$3">
+                  <YStack alignItems="center" gap="$1">
+                    <Text fontSize="$9" fontWeight="800" color="white" letterSpacing={0}>
+                      OPC
                     </Text>
-                    <Text fontSize="$5" color="rgba(255,255,255,0.8)" textAlign="center" lineHeight={24} fontWeight="600">
-                      Field Sales Management System
+                    <Text fontSize="$4" color="rgba(255,255,255,0.75)" textAlign="center" lineHeight={20} fontWeight="500">
+                      Sign in to your account
                     </Text>
                   </YStack>
                 </YStack>
@@ -218,21 +234,21 @@ export default function LoginScreen() {
                   }}
                 >
                   {/* Email Input Group */}
-                  <YStack gap="$2.5">
-                    <Text fontSize="$3" fontWeight="700" color="rgba(255,255,255,0.7)" marginLeft="$2" letterSpacing={1}>
+                  <YStack gap="$2">
+                    <Text fontSize="$2" fontWeight="700" color="rgba(255,255,255,0.7)" marginLeft="$2" letterSpacing={1}>
                       EMAIL
                     </Text>
                     <XStack
                       alignItems="center"
                       borderWidth={2}
                       borderColor={emailFocus ? 'rgba(88, 163, 117, 0.6)' : 'rgba(255, 255, 255, 0.15)'}
-                      borderRadius="$5"
-                      paddingLeft="$4"
-                      paddingRight="$4"
+                      borderRadius="$4"
+                      paddingLeft="$3"
+                      paddingRight="$3"
                       backgroundColor={emailFocus ? 'rgba(88, 163, 117, 0.15)' : 'rgba(255, 255, 255, 0.08)'}
-                      gap="$3"
+                      gap="$2.5"
                     >
-                      <Mail size={20} color={emailFocus ? '#58a375' : 'rgba(255,255,255,0.5)'} />
+                      <Mail size={18} color={emailFocus ? '#58a375' : 'rgba(255,255,255,0.5)'} />
                       <Input
                         flex={1}
                         unstyled
@@ -248,8 +264,8 @@ export default function LoginScreen() {
                         onSubmitEditing={() => passwordRef.current?.focus()}
                         autoCapitalize="none"
                         keyboardType="email-address"
-                        paddingVertical="$4"
-                        fontSize="$5"
+                        paddingVertical="$3"
+                        fontSize="$4"
                         fontWeight="500"
                         color="white"
                       />
@@ -257,21 +273,21 @@ export default function LoginScreen() {
                   </YStack>
 
                   {/* Password Input Group */}
-                  <YStack gap="$2.5">
-                    <Text fontSize="$3" fontWeight="700" color="rgba(255,255,255,0.7)" marginLeft="$2" letterSpacing={1}>
+                  <YStack gap="$2">
+                    <Text fontSize="$2" fontWeight="700" color="rgba(255,255,255,0.7)" marginLeft="$2" letterSpacing={1}>
                       PASSWORD
                     </Text>
                     <XStack
                       alignItems="center"
                       borderWidth={2}
                       borderColor={passFocus ? 'rgba(88, 163, 117, 0.6)' : 'rgba(255, 255, 255, 0.15)'}
-                      borderRadius="$5"
-                      paddingLeft="$4"
-                      paddingRight="$4"
+                      borderRadius="$4"
+                      paddingLeft="$3"
+                      paddingRight="$3"
                       backgroundColor={passFocus ? 'rgba(88, 163, 117, 0.15)' : 'rgba(255, 255, 255, 0.08)'}
-                      gap="$3"
+                      gap="$2.5"
                     >
-                      <Lock size={20} color={passFocus ? '#58a375' : 'rgba(255,255,255,0.5)'} />
+                      <Lock size={18} color={passFocus ? '#58a375' : 'rgba(255,255,255,0.5)'} />
                       <Input
                         flex={1}
                         unstyled
@@ -285,17 +301,17 @@ export default function LoginScreen() {
                         ref={passwordRef}
                         returnKeyType="done"
                         onSubmitEditing={handleLogin}
-                        paddingVertical="$4"
-                        fontSize="$5"
+                        paddingVertical="$3"
+                        fontSize="$4"
                         fontWeight="500"
                         color="white"
                       />
                       <TouchableWithoutFeedback onPress={() => setShowPassword(!showPassword)}>
-                        <YStack padding="$2">
+                        <YStack padding="$1.5">
                           {showPassword ? (
-                            <Eye size={20} color={passFocus ? '#58a375' : 'rgba(255,255,255,0.5)'} />
+                            <Eye size={18} color={passFocus ? '#58a375' : 'rgba(255,255,255,0.5)'} />
                           ) : (
-                            <EyeOff size={20} color={passFocus ? '#58a375' : 'rgba(255,255,255,0.5)'} />
+                            <EyeOff size={18} color={passFocus ? '#58a375' : 'rgba(255,255,255,0.5)'} />
                           )}
                         </YStack>
                       </TouchableWithoutFeedback>
@@ -306,49 +322,50 @@ export default function LoginScreen() {
                   {errorMsg ? (
                     <XStack
                       backgroundColor="rgba(239, 68, 68, 0.15)"
-                      padding="$4"
-                      borderRadius="$5"
+                      padding="$3"
+                      borderRadius="$4"
                       alignItems="center"
                       borderWidth={1.5}
                       borderColor="rgba(239, 68, 68, 0.4)"
-                      gap="$3"
+                      gap="$2.5"
                     >
-                      <XCircle size={22} color="#ef4444" />
-                      <Text color="#fca5a5" fontSize="$4" fontWeight="700" flex={1} lineHeight={22}>
+                      <XCircle size={18} color="#ef4444" />
+                      <Text color="#fca5a5" fontSize="$3" fontWeight="600" flex={1} lineHeight={20}>
                         {errorMsg}
                       </Text>
                     </XStack>
                   ) : null}
 
                   {/* Submit Button */}
-                  <YStack borderRadius="$6" overflow="hidden" marginTop="$2">
+                  <YStack borderRadius="$4" overflow="hidden" marginTop="$1">
                     <LinearGradient
                       colors={['#58a375', '#3a9970', '#2b805c']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
-                      style={{ borderRadius: 16 }}
+                      style={{ borderRadius: 12 }}
                     >
                       <Button
                         onPress={handleLogin}
                         disabled={loading}
                         backgroundColor="transparent"
-                        borderRadius="$6"
-                        height={62}
-                        pressStyle={{ opacity: 0.85, scale: 0.98 }}
+                        borderRadius="$4"
+                        height={48}
+                        pressStyle={{ opacity: 0.85, scale: 0.98, backgroundColor: 'transparent' }}
+                        hoverStyle={{ backgroundColor: 'transparent' }}
                       >
                         {loading ? (
-                          <XStack gap="$3" alignItems="center">
+                          <XStack gap="$2.5" alignItems="center">
                             <Spinner color="white" size="small" />
-                            <Text color="white" fontWeight="900" fontSize="$7" letterSpacing={1}>
+                            <Text color="white" fontWeight="700" fontSize="$4" letterSpacing={0.5}>
                               Signing In...
                             </Text>
                           </XStack>
                         ) : (
-                          <XStack gap="$3" alignItems="center">
-                            <Text color="white" fontWeight="900" fontSize="$7" letterSpacing={1}>
+                          <XStack gap="$2.5" alignItems="center">
+                            <Text color="white" fontWeight="700" fontSize="$4" letterSpacing={0.5}>
                               Sign In
                             </Text>
-                            <Sparkles size={24} color="white" />
+                            <Sparkles size={18} color="white" />
                           </XStack>
                         )}
                       </Button>

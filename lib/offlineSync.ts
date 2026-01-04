@@ -34,8 +34,10 @@ export interface PendingSurvey {
   id: string;
   type: 'survey';
   timestamp: number;
-  surveyor_id: string;
+  surveyor_id: number;
+  surveyor_name: string;
   store_name: string;
+  owner_name: string | null;
   address: string | null;
   address_line1: string | null;
   address_line2: string | null;
@@ -47,10 +49,10 @@ export interface PendingSurvey {
   gps_longitude: number;
   contact_person: string | null;
   contact_number: string | null;
+  current_supplier: string | null;
   remarks: string | null;
   store_photo_base64: string | null;
-  customer_type: string;
-  status: string;
+  is_platinum_client: boolean;
   sync_status: 'pending' | 'syncing' | 'failed' | 'synced';
   error_message?: string;
 }
@@ -107,8 +109,10 @@ class OfflineSyncService {
         CREATE TABLE IF NOT EXISTS pending_surveys (
           id TEXT PRIMARY KEY,
           timestamp INTEGER NOT NULL,
-          surveyor_id TEXT NOT NULL,
+          surveyor_id INTEGER NOT NULL,
+          surveyor_name TEXT NOT NULL,
           store_name TEXT NOT NULL,
+          owner_name TEXT,
           address TEXT,
           address_line1 TEXT,
           address_line2 TEXT,
@@ -120,10 +124,10 @@ class OfflineSyncService {
           gps_longitude REAL NOT NULL,
           contact_person TEXT,
           contact_number TEXT,
+          current_supplier TEXT,
           remarks TEXT,
           store_photo_base64 TEXT,
-          customer_type TEXT NOT NULL DEFAULT 'PROSPECT',
-          status TEXT NOT NULL,
+          is_platinum_client INTEGER NOT NULL DEFAULT 0,
           sync_status TEXT DEFAULT 'pending',
           error_message TEXT
         );
@@ -133,6 +137,57 @@ class OfflineSyncService {
           value TEXT NOT NULL
         );
       `);
+
+      // Migration: Check schema version and recreate table if needed
+      const schemaVersion = await this.db.getAllAsync<{ value: string }>(
+        `SELECT value FROM sync_metadata WHERE key = 'schema_version' LIMIT 1`
+      );
+
+      const currentVersion = schemaVersion[0]?.value || '0';
+      const targetVersion = '2'; // Increment when schema changes
+
+      if (currentVersion !== targetVersion) {
+        console.log(`Migrating database from v${currentVersion} to v${targetVersion}`);
+
+        // Drop and recreate pending_surveys with new schema
+        await this.db.execAsync(`
+          DROP TABLE IF EXISTS pending_surveys;
+
+          CREATE TABLE pending_surveys (
+            id TEXT PRIMARY KEY,
+            timestamp INTEGER NOT NULL,
+            surveyor_id INTEGER NOT NULL,
+            surveyor_name TEXT NOT NULL,
+            store_name TEXT NOT NULL,
+            owner_name TEXT,
+            address TEXT,
+            address_line1 TEXT,
+            address_line2 TEXT,
+            address_line3 TEXT,
+            city TEXT,
+            province TEXT,
+            landmark TEXT,
+            gps_latitude REAL NOT NULL,
+            gps_longitude REAL NOT NULL,
+            contact_person TEXT,
+            contact_number TEXT,
+            current_supplier TEXT,
+            remarks TEXT,
+            store_photo_base64 TEXT,
+            is_platinum_client INTEGER NOT NULL DEFAULT 0,
+            sync_status TEXT DEFAULT 'pending',
+            error_message TEXT
+          );
+        `);
+
+        // Update schema version
+        await this.db.runAsync(
+          `INSERT OR REPLACE INTO sync_metadata (key, value) VALUES ('schema_version', ?)`,
+          [targetVersion]
+        );
+
+        console.log('Database migration complete');
+      }
 
       this.isInitialized = true;
 
@@ -262,17 +317,18 @@ class OfflineSyncService {
 
     await this.db.runAsync(
       `INSERT INTO pending_surveys (
-        id, timestamp, surveyor_id, store_name, address, address_line1, address_line2,
-        address_line3, city, province, landmark, gps_latitude, gps_longitude,
-        contact_person, contact_number, remarks, store_photo_base64, customer_type, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, timestamp, surveyor_id, surveyor_name, store_name, owner_name, address,
+        address_line1, address_line2, address_line3, city, province, landmark,
+        gps_latitude, gps_longitude, contact_person, contact_number, current_supplier,
+        remarks, store_photo_base64, is_platinum_client
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        id, survey.timestamp, survey.surveyor_id, survey.store_name,
-        survey.address, survey.address_line1, survey.address_line2, survey.address_line3,
-        survey.city, survey.province, survey.landmark,
+        id, survey.timestamp, survey.surveyor_id, survey.surveyor_name, survey.store_name,
+        survey.owner_name, survey.address, survey.address_line1, survey.address_line2,
+        survey.address_line3, survey.city, survey.province, survey.landmark,
         survey.gps_latitude, survey.gps_longitude, survey.contact_person,
-        survey.contact_number, survey.remarks, survey.store_photo_base64,
-        survey.customer_type, survey.status
+        survey.contact_number, survey.current_supplier, survey.remarks,
+        survey.store_photo_base64, survey.is_platinum_client ? 1 : 0
       ]
     );
 
@@ -297,11 +353,12 @@ class OfflineSyncService {
       bytes[i] = binaryString.charCodeAt(i);
     }
 
-    const fileName = `${type}_${Date.now()}.jpg`;
-    const filePath = type === 'visit' ? `sales_visits/${fileName}` : `stores/${fileName}`;
+    const fileName = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`;
+    const bucket = type === 'survey' ? 'survey-photos' : 'store-photos';
+    const filePath = type === 'visit' ? `sales_visits/${fileName}` : fileName;
 
     const { error } = await supabase.storage
-      .from('store-photos')
+      .from(bucket)
       .upload(filePath, bytes.buffer, {
         contentType: 'image/jpeg',
         upsert: false,
@@ -310,7 +367,7 @@ class OfflineSyncService {
     if (error) throw error;
 
     const { data: urlData } = supabase.storage
-      .from('store-photos')
+      .from(bucket)
       .getPublicUrl(filePath);
 
     return urlData.publicUrl;
@@ -363,10 +420,12 @@ class OfflineSyncService {
     }
 
     const { error } = await supabase
-      .from('stores')
+      .from('surveys')
       .insert({
-        created_by: survey.surveyor_id,
+        surveyor_id: survey.surveyor_id,
+        surveyor_name: survey.surveyor_name,
         store_name: survey.store_name,
+        owner_name: survey.owner_name,
         address: survey.address,
         address_line1: survey.address_line1,
         address_line2: survey.address_line2,
@@ -378,10 +437,11 @@ class OfflineSyncService {
         gps_longitude: survey.gps_longitude,
         contact_person: survey.contact_person,
         contact_number: survey.contact_number,
+        current_supplier: survey.current_supplier,
         remarks: survey.remarks,
         store_photo_url: photoUrl,
-        customer_type: survey.customer_type,
-        status: survey.status,
+        is_platinum_client: survey.is_platinum_client,
+        captured_at: new Date(survey.timestamp).toISOString(),
       });
 
     if (error) throw error;

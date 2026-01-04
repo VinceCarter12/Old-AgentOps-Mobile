@@ -8,6 +8,8 @@ import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack } from 'expo-router';
 import { ArrowLeft } from '@tamagui/lucide-icons';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function MapScreen() {
   const [stores, setStores] = useState<Store[]>([]);
@@ -16,11 +18,12 @@ export default function MapScreen() {
   const webViewRef = useRef<WebView>(null);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const isOnline = useNetworkStatus();
 
   useEffect(() => {
     fetchUserLocation();
     fetchStores();
-  }, []);
+  }, [isOnline]);
 
   const fetchUserLocation = async () => {
     try {
@@ -38,21 +41,88 @@ export default function MapScreen() {
   };
 
   const fetchStores = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
+    // Check network status FIRST before any Supabase calls
+    if (!isOnline) {
+      // Load from cache when offline (no error logging - this is expected)
+      try {
+        const cachedStores = await AsyncStorage.getItem('cached_map_stores');
+        if (cachedStores) {
+          const parsedStores = JSON.parse(cachedStores);
+          setStores(parsedStores);
+        } else {
+          setStores([]);
+        }
+      } catch (cacheError) {
+        // Silent failure - expected when offline
+        setStores([]);
+      }
+      setLoading(false);
+      return;
+    }
 
+    // Only proceed with network calls if online
+    try {
+      // Try to get session from cache first (no network request)
+      const cachedSession = await AsyncStorage.getItem('supabase_session');
+      let session = null;
+
+      if (cachedSession) {
+        session = JSON.parse(cachedSession);
+      } else {
+        const { data: { session: fetchedSession } } = await supabase.auth.getSession();
+        session = fetchedSession;
+        if (session) {
+          await AsyncStorage.setItem('supabase_session', JSON.stringify(session));
+        }
+      }
+
+      if (!session) {
+        setLoading(false);
+        return;
+      }
+
+      // First, get the user's integer ID from the users table by email
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', session.user.email)
+        .single();
+
+      if (userError) throw userError;
+      if (!userData) {
+        setLoading(false);
+        return;
+      }
+
+      // Now fetch stores created by this user (using integer ID)
       const { data, error } = await supabase
         .from('stores')
         .select('*')
-        .eq('created_by', session.user.id)
+        .eq('created_by', userData.id)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
       setStores(data || []);
+      // Cache stores data
+      try {
+        await AsyncStorage.setItem('cached_map_stores', JSON.stringify(data || []));
+      } catch (cacheError) {
+        // Silent - caching is optional
+      }
     } catch (error: any) {
-      console.error('Error fetching stores:', error.message);
-      Alert.alert('Error', 'Failed to load survey locations');
+      // Load from cache on error (network issue)
+      try {
+        const cachedStores = await AsyncStorage.getItem('cached_map_stores');
+        if (cachedStores) {
+          const parsedStores = JSON.parse(cachedStores);
+          setStores(parsedStores);
+        } else {
+          setStores([]);
+        }
+      } catch (cacheError) {
+        // Silent - cache may not exist yet
+        setStores([]);
+      }
     } finally {
       setLoading(false);
     }

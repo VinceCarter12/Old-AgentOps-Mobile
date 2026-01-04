@@ -5,9 +5,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import config from '../tamagui.config';
 import { offlineSyncService } from '../lib/offlineSync';
 import { initializePushNotifications } from '../lib/pushNotifications';
+import { useVersionCheck } from '../hooks/useVersionCheck';
+import { ForceUpdateModal } from '../components/ForceUpdateModal';
+import { OptionalUpdateBanner } from '../components/OptionalUpdateBanner';
 
 export default function RootLayout() {
   console.log('RootLayout: Rendering');
+
+  // Version check hook for OTA updates
+  const {
+    updateStatus,
+    showForcedUpdate,
+    showOptionalUpdate,
+    dismissBanner,
+  } = useVersionCheck();
 
   useEffect(() => {
     console.log('RootLayout: Mount effect running');
@@ -36,7 +47,23 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <TamaguiProvider config={config}>
         <PortalProvider shouldAddRootHost>
+          {/* Optional update banner */}
+          {showOptionalUpdate && updateStatus && (
+            <OptionalUpdateBanner
+              version={updateStatus.latestVersion}
+              onDismiss={dismissBanner}
+            />
+          )}
+
           <Stack screenOptions={{ headerShown: false }} />
+
+          {/* Force update modal (blocks app if update is required) */}
+          {showForcedUpdate && updateStatus && (
+            <ForceUpdateModal
+              currentVersion={updateStatus.currentVersion}
+              requiredVersion={updateStatus.latestVersion}
+            />
+          )}
         </PortalProvider>
       </TamaguiProvider>
     </SafeAreaProvider>
