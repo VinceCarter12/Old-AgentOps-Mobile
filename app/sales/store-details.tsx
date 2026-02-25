@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, TouchableOpacity, Alert, Linking, StyleSheet } from 'react-native';
+import { ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import { YStack, XStack, Text, Spinner } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -9,14 +9,13 @@ import {
   Phone,
   User,
   Calendar,
-  Navigation,
-  MessageCircle,
-  ClipboardList,
   TrendingUp,
   Building2,
   Users,
   CheckCircle2,
-  Lock
+  Lock,
+  Activity,
+  Image as ImageIcon,
 } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack, useLocalSearchParams } from 'expo-router';
@@ -35,6 +34,19 @@ const THEME = {
   prospect: '#3b82f6',
   new: '#10b981',
   existing: '#8b5cf6',
+};
+
+const ACTIVITY_LABELS: Record<string, string> = {
+  COLD_CALL: 'Cold Call',
+  COLD_EMAIL: 'Cold Email',
+  QUOTATION_PREP: 'Quotation Prep',
+  CLIENT_FOLLOWUP: 'Client Follow-up',
+  REVIVE_DORMANT: 'Revive Dormant',
+  SOCIAL_PROSPECTING: 'Social Prospecting',
+  EMAIL_INQUIRY_REPLY: 'Email Reply',
+  CALL_INQUIRY_REPLY: 'Call Reply',
+  STORE_VISIT: 'Store Visit',
+  OTHER: 'Other',
 };
 
 type CustomerStatus = 'PROSPECT' | 'NEW' | 'EXISTING';
@@ -60,6 +72,7 @@ export default function StoreDetailsScreen() {
   const [store, setStore] = useState<StoreDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [visitedToday, setVisitedToday] = useState(false);
+  const [recentActivities, setRecentActivities] = useState<any[]>([]);
 
   useEffect(() => {
     if (params.surveyId && params.assignmentId) {
@@ -70,53 +83,70 @@ export default function StoreDetailsScreen() {
   const fetchStoreDetails = async () => {
     setLoading(true);
     try {
-      // Get survey and assignment details
-      const { data: assignment, error } = await supabase
-        .from('survey_assignments')
+      // Get survey details directly
+      const { data: survey, error } = await supabase
+        .from('surveys')
         .select(`
+          store_name,
+          address,
+          city,
+          gps_latitude,
+          gps_longitude,
+          customer_status,
+          first_purchase_date,
+          contact_number,
+          contact_person,
           assigned_at,
-          notes,
-          survey:surveys (
-            store_name,
-            address,
-            city,
-            gps_latitude,
-            gps_longitude,
-            customer_status,
-            first_purchase_date,
-            contact_number,
-            contact_person
-          )
+          assigned_to_name
         `)
-        .eq('id', params.assignmentId as string)
+        .eq('id', params.surveyId as string)
         .single();
 
       if (error) throw error;
 
-      if (assignment && assignment.survey) {
+      if (survey) {
         setStore({
-          ...assignment.survey,
-          assigned_at: assignment.assigned_at,
-          notes: assignment.notes,
+          ...survey,
+          notes: null,
         });
 
-        // Check if store was visited today
+        // Check if store was visited today (check visit_logs table)
         const today = new Date().toISOString().split('T')[0];
         const { data: visitData } = await supabase
-          .from('store_visits')
+          .from('visit_logs')
           .select('id')
-          .eq('assignment_id', params.assignmentId as string)
-          .gte('visit_date', `${today}T00:00:00`)
-          .lte('visit_date', `${today}T23:59:59`)
+          .eq('store_id', params.surveyId as string)
+          .gte('timestamp', `${today}T00:00:00`)
+          .lte('timestamp', `${today}T23:59:59`)
           .limit(1);
 
-        setVisitedToday(visitData && visitData.length > 0);
+        setVisitedToday(!!(visitData && visitData.length > 0));
+
+        // Fetch recent activities for this store
+        await fetchActivities();
       }
     } catch (error: any) {
       console.error('Error fetching store details:', error);
       Alert.alert('Error', 'Failed to load store details');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchActivities = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('sales_activities')
+        .select('*')
+        .eq('survey_id', params.surveyId as string)
+        .order('activity_date', { ascending: false })
+        .limit(5);
+
+      if (error) throw error;
+
+      setRecentActivities(data || []);
+    } catch (error: any) {
+      console.error('Error fetching activities:', error);
     }
   };
 
@@ -137,40 +167,6 @@ export default function StoreDetailsScreen() {
     }
   };
 
-  const handleCall = () => {
-    if (store?.contact_number) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      Linking.openURL(`tel:${store.contact_number}`);
-    }
-  };
-
-  const handleSMS = () => {
-    if (store?.contact_number) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      Linking.openURL(`sms:${store.contact_number}`);
-    }
-  };
-
-  const handleNavigate = () => {
-    if (store?.gps_latitude && store?.gps_longitude) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      const url = `https://www.google.com/maps/dir/?api=1&destination=${store.gps_latitude},${store.gps_longitude}`;
-      Linking.openURL(url);
-    }
-  };
-
-  const handleAddActivity = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push({
-      pathname: '/sales/add-activity',
-      params: {
-        assignmentId: params.assignmentId,
-        surveyId: params.surveyId,
-        storeName: store?.store_name || '',
-      },
-    });
-  };
-
   const handleRecordVisit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({
@@ -186,17 +182,23 @@ export default function StoreDetailsScreen() {
 
   if (loading) {
     return (
-      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
-        <Spinner size="large" color={THEME.primary} />
-      </YStack>
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
+          <Spinner size="large" color={THEME.primary} />
+        </YStack>
+      </>
     );
   }
 
   if (!store) {
     return (
-      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
-        <Text fontSize="$5" color={THEME.textSecondary}>Store not found</Text>
-      </YStack>
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
+          <Text fontSize="$5" color={THEME.textSecondary}>Store not found</Text>
+        </YStack>
+      </>
     );
   }
 
@@ -215,7 +217,7 @@ export default function StoreDetailsScreen() {
           style={[styles.header, { paddingTop: insets.top + 16 }]}
         >
           <XStack alignItems="center" gap="$3" marginBottom="$4">
-            <TouchableOpacity onPress={() => router.back()}>
+            <TouchableOpacity onPress={() => router.back()} activeOpacity={0.8}>
               <YStack style={styles.backButton}>
                 <ArrowLeft size={24} color="#FFFFFF" />
               </YStack>
@@ -260,55 +262,6 @@ export default function StoreDetailsScreen() {
             </YStack>
           </XStack>
         </LinearGradient>
-
-        {/* Quick Actions */}
-        <YStack style={styles.quickActions}>
-          <XStack gap="$3" paddingHorizontal="$4">
-            <TouchableOpacity style={styles.actionButton} onPress={handleCall}>
-              <YStack alignItems="center" gap="$2">
-                <YStack style={[styles.actionIcon, { backgroundColor: THEME.primary }]}>
-                  <Phone size={20} color="white" />
-                </YStack>
-                <Text fontSize="$2" fontWeight="600" color={THEME.textSecondary}>
-                  Call
-                </Text>
-              </YStack>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.actionButton} onPress={handleSMS}>
-              <YStack alignItems="center" gap="$2">
-                <YStack style={[styles.actionIcon, { backgroundColor: '#3b82f6' }]}>
-                  <MessageCircle size={20} color="white" />
-                </YStack>
-                <Text fontSize="$2" fontWeight="600" color={THEME.textSecondary}>
-                  SMS
-                </Text>
-              </YStack>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.actionButton} onPress={handleNavigate}>
-              <YStack alignItems="center" gap="$2">
-                <YStack style={[styles.actionIcon, { backgroundColor: '#f59e0b' }]}>
-                  <Navigation size={20} color="white" />
-                </YStack>
-                <Text fontSize="$2" fontWeight="600" color={THEME.textSecondary}>
-                  Navigate
-                </Text>
-              </YStack>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.actionButton} onPress={handleAddActivity}>
-              <YStack alignItems="center" gap="$2">
-                <YStack style={[styles.actionIcon, { backgroundColor: '#8b5cf6' }]}>
-                  <ClipboardList size={20} color="white" />
-                </YStack>
-                <Text fontSize="$2" fontWeight="600" color={THEME.textSecondary}>
-                  Activity
-                </Text>
-              </YStack>
-            </TouchableOpacity>
-          </XStack>
-        </YStack>
 
         {/* Content */}
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
@@ -449,11 +402,70 @@ export default function StoreDetailsScreen() {
               </YStack>
             </YStack>
 
+            {/* Recent Activities */}
+            {recentActivities.length > 0 && (
+              <YStack style={styles.card}>
+                <XStack alignItems="center" gap="$2" marginBottom="$3">
+                  <Activity size={20} color={THEME.primary} />
+                  <Text fontSize="$5" fontWeight="800" color={THEME.textPrimary}>
+                    Recent Activities
+                  </Text>
+                </XStack>
+
+                <YStack gap="$2">
+                  {recentActivities.map((activity) => (
+                    <YStack
+                      key={activity.id}
+                      backgroundColor="#F8FAFC"
+                      borderRadius={12}
+                      padding={12}
+                      borderLeftWidth={3}
+                      borderLeftColor={THEME.primary}
+                    >
+                      <XStack justifyContent="space-between" alignItems="flex-start" marginBottom="$1">
+                        <Text fontSize="$3" fontWeight="600" color={THEME.textPrimary} flex={1}>
+                          {ACTIVITY_LABELS[activity.activity_type] || activity.activity_type}
+                        </Text>
+                        <ImageIcon size={14} color={THEME.textSecondary} />
+                      </XStack>
+                      <XStack alignItems="center" gap="$1">
+                        <Calendar size={12} color={THEME.textSecondary} />
+                        <Text fontSize="$2" color={THEME.textSecondary}>
+                          {new Date(activity.activity_date).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true,
+                          })}
+                        </Text>
+                      </XStack>
+                      {activity.notes && (
+                        <Text fontSize="$2" color={THEME.textSecondary} marginTop="$1" numberOfLines={2}>
+                          {activity.notes}
+                        </Text>
+                      )}
+                    </YStack>
+                  ))}
+                </YStack>
+
+                <TouchableOpacity
+                  onPress={() => router.push('/sales/activities')}
+                  style={{ marginTop: 12 }}
+                  activeOpacity={0.8}
+                >
+                  <Text fontSize="$3" fontWeight="600" color={THEME.primary} textAlign="center">
+                    View All Activities →
+                  </Text>
+                </TouchableOpacity>
+              </YStack>
+            )}
+
             {/* Record Visit Button */}
             <TouchableOpacity
               onPress={visitedToday ? undefined : handleRecordVisit}
               disabled={visitedToday}
-              activeOpacity={visitedToday ? 1 : 0.7}
+              activeOpacity={1}
             >
               <LinearGradient
                 colors={visitedToday ? ['#94a3b8', '#64748b'] : [THEME.gradientMiddle, THEME.primary]}
@@ -500,22 +512,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
-  quickActions: {
-    backgroundColor: 'white',
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  actionButton: {
-    flex: 1,
-  },
-  actionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   scrollContent: {
     padding: 16,
     paddingBottom: 32,
@@ -538,19 +534,6 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   recordVisitButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    paddingVertical: 18,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  createOrderButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

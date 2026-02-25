@@ -15,7 +15,9 @@ import {
   DollarSign,
   Store,
   Receipt,
-  Truck
+  Truck,
+  ClipboardList,
+  Activity
 } from '@tamagui/lucide-icons';
 import { supabase } from '../lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -147,12 +149,28 @@ export default function SurveyorDashboardScreen() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data: profile } = await supabase
+      // Try profiles table first
+      let { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', user.id)
         .single();
 
+      // If profiles table fails or doesn't have role, try users table
+      if (!profile || !profile.role) {
+        const { data: userData } = await supabase
+          .from('users')
+          .select('*')
+          .eq('email', user.email)
+          .single();
+
+        if (userData) {
+          profile = userData;
+        }
+      }
+
+      console.log('User profile loaded:', profile);
+      console.log('User role:', profile?.role);
       setUserProfile(profile);
     } catch (error) {
       console.error('Error fetching profile:', error);
@@ -166,6 +184,8 @@ export default function SurveyorDashboardScreen() {
     if (!userProfile) return { title: 'Welcome', subtitle: 'Ready for your next task?' };
 
     const firstName = userProfile.full_name?.split(' ')[0] || 'User';
+    const roleLower = userProfile.role?.toLowerCase() || '';
+
     const roleNames: Record<string, string> = {
       surveyor: 'Surveyor',
       sales: 'Sales Agent',
@@ -175,7 +195,7 @@ export default function SurveyorDashboardScreen() {
       sub_admin: 'Sub Admin',
     };
 
-    const roleName = roleNames[userProfile.role] || 'User';
+    const roleName = roleNames[roleLower] || 'User';
 
     const subtitles: Record<string, string> = {
       sales: 'Complete your daily store visits',
@@ -186,8 +206,8 @@ export default function SurveyorDashboardScreen() {
 
     return {
       title: `Welcome, ${firstName}`,
-      subtitle: subtitles[userProfile.role] || 'Ready for your next task in the field?',
-      role: userProfile.role,
+      subtitle: subtitles[roleLower] || 'Ready for your next task in the field?',
+      role: roleLower,
     };
   };
 
@@ -200,13 +220,14 @@ export default function SurveyorDashboardScreen() {
       router.push('/map');
     } else if (screen === 'Announcement') {
       // Use role-specific storage key for delivery users
-      const storageKey = userProfile?.role === 'delivery'
+      const roleLower = userProfile?.role?.toLowerCase() || '';
+      const storageKey = roleLower === 'delivery'
         ? 'delivery_announcements_last_read'
         : 'announcements_last_read';
       AsyncStorage.setItem(storageKey, new Date().toISOString());
       setAnnouncementCount(0);
       // Route delivery users to delivery-specific announcements
-      if (userProfile?.role === 'delivery') {
+      if (roleLower === 'delivery') {
         router.push('/delivery/announcements');
       } else {
         router.push('/announcement');
@@ -214,7 +235,7 @@ export default function SurveyorDashboardScreen() {
     } else if (screen === 'Account') {
       router.push('/account');
     } else if (screen === 'AssignedStores') {
-      router.push('/sales');
+      router.push('/sales/assigned-stores');
     } else if (screen === 'ShiftHours') {
       router.push('/shift-hours');
     } else if (screen === 'CollectorStores') {
@@ -225,6 +246,10 @@ export default function SurveyorDashboardScreen() {
       router.push('/collector/history');
     } else if (screen === 'Deliveries') {
       router.push('/delivery');
+    } else if (screen === 'RecordActivity') {
+      router.push('/sales/record-activity');
+    } else if (screen === 'ViewActivities') {
+      router.push('/sales/activities');
     }
     // Add other navigation handlers as needed
   };
@@ -275,6 +300,12 @@ export default function SurveyorDashboardScreen() {
               <Text color={THEME.bannerText} fontSize="$3" style={{ opacity: 0.9 }}>
                 {welcomeMsg.subtitle}
               </Text>
+              {/* Debug: Show current role */}
+              {__DEV__ && (
+                <Text color={THEME.bannerText} fontSize="$2" style={{ opacity: 0.7 }}>
+                  Role: {userProfile?.role || 'none'}
+                </Text>
+              )}
             </YStack>
             {/* Illustration Placeholder */}
             <Image
@@ -334,9 +365,24 @@ export default function SurveyorDashboardScreen() {
               {welcomeMsg.role === 'sales' && (
                 <>
                   <ActionItem
-                    icon={Package}
+                    icon={Store}
                     label="Assigned Stores"
                     onPress={() => navigate('AssignedStores')}
+                  />
+                  <ActionItem
+                    icon={ClipboardList}
+                    label="Record Activity"
+                    onPress={() => navigate('RecordActivity')}
+                  />
+                  <ActionItem
+                    icon={Activity}
+                    label="View Activities"
+                    onPress={() => navigate('ViewActivities')}
+                  />
+                  <ActionItem
+                    icon={PlusCircle}
+                    label="New Survey"
+                    onPress={() => navigate('NewSurvey')}
                   />
                   <ActionItem
                     icon={Map}

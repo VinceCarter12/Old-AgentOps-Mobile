@@ -211,26 +211,8 @@ export default function AccountScreen() {
       <>
         <Stack.Screen options={{ headerShown: false }} />
         <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
-          <LinearGradient
-            colors={[THEME.primary, THEME.primaryDark]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{
-              width: 100,
-              height: 100,
-              borderRadius: 50,
-              justifyContent: 'center',
-              alignItems: 'center',
-              marginBottom: 20,
-            }}
-          >
-            <User size={48} color="#ffffff" />
-          </LinearGradient>
           <Text color={THEME.textSecondary} fontSize="$5" fontWeight="600">
             Loading Account...
-          </Text>
-          <Text marginTop="$2" color={THEME.textSecondary} fontSize="$3" opacity={0.7}>
-            Please wait
           </Text>
         </YStack>
       </>

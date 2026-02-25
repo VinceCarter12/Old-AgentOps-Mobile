@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { ScrollView, Alert, Image, TouchableOpacity, TextInput, StyleSheet, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Text, YStack, XStack, Button, Card, Spinner } from 'tamagui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Camera, MapPin, CheckCircle, AlertCircle, ArrowLeft, Navigation, User, Phone, FileText, WifiOff, Cloud, Clock, ShoppingCart } from '@tamagui/lucide-icons';
+import { Camera, MapPin, CheckCircle, AlertCircle, ArrowLeft, Navigation, User, Phone, FileText, WifiOff, Cloud, Clock } from '@tamagui/lucide-icons';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -416,33 +416,6 @@ export default function SalesVisitScreen() {
                 </XStack>
               </YStack>
 
-              {/* Create Order Button */}
-              <TouchableOpacity
-                style={styles.createOrderButton}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  router.push({
-                    pathname: '/sales/create-order',
-                    params: { storeId }
-                  });
-                }}
-                activeOpacity={0.8}
-              >
-                <View style={styles.createOrderIconContainer}>
-                  <ShoppingCart size={24} color="white" />
-                </View>
-                <YStack flex={1}>
-                  <Text fontSize={17} fontWeight="700" color="white">
-                    Create Sales Order
-                  </Text>
-                  <Text fontSize={14} color="white" opacity={0.9} marginTop="$1">
-                    Create a new order for this store
-                  </Text>
-                </YStack>
-                <View style={{ transform: [{ rotate: '180deg' }] }}>
-                  <ArrowLeft size={22} color="white" />
-                </View>
-              </TouchableOpacity>
             </YStack>
           )}
 
@@ -828,26 +801,5 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 18,
     fontWeight: '700',
-  },
-  createOrderButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: '#2563eb',
-    padding: 18,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  createOrderIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
 });

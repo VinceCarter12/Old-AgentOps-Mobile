@@ -11,8 +11,20 @@ import { ArrowLeft } from '@tamagui/lucide-icons';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+interface Survey {
+  id: number;
+  store_name: string;
+  contact_number: string;
+  gps_latitude: number;
+  gps_longitude: number;
+  created_at: string;
+  status: string;
+  surveyor_name: string;
+}
+
 export default function MapScreen() {
   const [stores, setStores] = useState<Store[]>([]);
+  const [surveys, setSurveys] = useState<Survey[]>([]);
   const [loading, setLoading] = useState(true);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const webViewRef = useRef<WebView>(null);
@@ -23,6 +35,7 @@ export default function MapScreen() {
   useEffect(() => {
     fetchUserLocation();
     fetchStores();
+    fetchSurveys();
   }, [isOnline]);
 
   const fetchUserLocation = async () => {
@@ -56,7 +69,6 @@ export default function MapScreen() {
         // Silent failure - expected when offline
         setStores([]);
       }
-      setLoading(false);
       return;
     }
 
@@ -77,7 +89,6 @@ export default function MapScreen() {
       }
 
       if (!session) {
-        setLoading(false);
         return;
       }
 
@@ -90,7 +101,6 @@ export default function MapScreen() {
 
       if (userError) throw userError;
       if (!userData) {
-        setLoading(false);
         return;
       }
 
@@ -123,6 +133,90 @@ export default function MapScreen() {
         // Silent - cache may not exist yet
         setStores([]);
       }
+    }
+  };
+
+  const fetchSurveys = async () => {
+    // Check network status FIRST before any Supabase calls
+    if (!isOnline) {
+      // Load from cache when offline
+      try {
+        const cachedSurveys = await AsyncStorage.getItem('cached_map_surveys');
+        if (cachedSurveys) {
+          const parsedSurveys = JSON.parse(cachedSurveys);
+          setSurveys(parsedSurveys);
+        } else {
+          setSurveys([]);
+        }
+      } catch (cacheError) {
+        setSurveys([]);
+      }
+      setLoading(false);
+      return;
+    }
+
+    // Only proceed with network calls if online
+    try {
+      const cachedSession = await AsyncStorage.getItem('supabase_session');
+      let session = null;
+
+      if (cachedSession) {
+        session = JSON.parse(cachedSession);
+      } else {
+        const { data: { session: fetchedSession } } = await supabase.auth.getSession();
+        session = fetchedSession;
+        if (session) {
+          await AsyncStorage.setItem('supabase_session', JSON.stringify(session));
+        }
+      }
+
+      if (!session) {
+        setLoading(false);
+        return;
+      }
+
+      // Get user ID
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', session.user.email)
+        .single();
+
+      if (userError) throw userError;
+      if (!userData) {
+        setLoading(false);
+        return;
+      }
+
+      // Fetch surveys created by this user
+      const { data, error } = await supabase
+        .from('surveys')
+        .select('*')
+        .eq('surveyor_id', userData.id)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setSurveys(data || []);
+
+      // Cache surveys data
+      try {
+        await AsyncStorage.setItem('cached_map_surveys', JSON.stringify(data || []));
+      } catch (cacheError) {
+        // Silent - caching is optional
+      }
+    } catch (error: any) {
+      // Load from cache on error (network issue)
+      try {
+        const cachedSurveys = await AsyncStorage.getItem('cached_map_surveys');
+        if (cachedSurveys) {
+          const parsedSurveys = JSON.parse(cachedSurveys);
+          setSurveys(parsedSurveys);
+        } else {
+          setSurveys([]);
+        }
+      } catch (cacheError) {
+        setSurveys([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -147,11 +241,19 @@ export default function MapScreen() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    return stores.filter(store => {
+    const storeCount = stores.filter(store => {
       const surveyDate = new Date(store.created_at);
       surveyDate.setHours(0, 0, 0, 0);
       return surveyDate.getTime() === today.getTime();
     }).length;
+
+    const surveyCount = surveys.filter(survey => {
+      const surveyDate = new Date(survey.created_at);
+      surveyDate.setHours(0, 0, 0, 0);
+      return surveyDate.getTime() === today.getTime();
+    }).length;
+
+    return storeCount + surveyCount;
   };
 
   const formatDateTime = (dateString: string) => {
@@ -178,6 +280,12 @@ export default function MapScreen() {
       centerLng = stores[0].gps_longitude;
       zoom = 13;
     }
+    // If we have surveys, center on the first one
+    else if (surveys.length > 0) {
+      centerLat = surveys[0].gps_latitude;
+      centerLng = surveys[0].gps_longitude;
+      zoom = 13;
+    }
     // If we have user location, use that
     else if (userLocation) {
       centerLat = userLocation.lat;
@@ -185,7 +293,8 @@ export default function MapScreen() {
       zoom = 12;
     }
 
-    const markersJS = stores
+    // Generate markers for stores
+    const storeMarkersJS = stores
       .map((store) => {
         const color = getMarkerColor(store.status);
         const formattedDate = formatDateTime(store.created_at);
@@ -201,12 +310,13 @@ export default function MapScreen() {
           .addTo(map)
           .bindPopup(\`
             <div style="font-family: system-ui; min-width: 200px; padding: 4px;">
+              <div style="display: inline-block; background: #10B981; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-bottom: 8px;">STORE</div>
               <strong style="font-size: 15px; color: #0F172A; display: block; margin-bottom: 8px;">${store.store_name.replace(/'/g, "\\'")}</strong>
               <div style="font-size: 13px; color: #64748B; margin-bottom: 4px;">
                 <strong>Contact:</strong> ${store.contact_number}
               </div>
               <div style="font-size: 12px; color: #94A3B8;">
-                <strong>Surveyed:</strong><br/>
+                <strong>Created:</strong><br/>
                 ${formattedDate}
               </div>
             </div>
@@ -214,6 +324,40 @@ export default function MapScreen() {
         `;
       })
       .join('\n');
+
+    // Generate markers for surveys (with different style)
+    const surveyMarkersJS = surveys
+      .map((survey) => {
+        const color = getMarkerColor(survey.status);
+        const formattedDate = formatDateTime(survey.created_at);
+        return `
+          L.circleMarker([${survey.gps_latitude}, ${survey.gps_longitude}], {
+            radius: 8,
+            fillColor: '${color}',
+            color: '#FFFFFF',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.9
+          })
+          .addTo(map)
+          .bindPopup(\`
+            <div style="font-family: system-ui; min-width: 200px; padding: 4px;">
+              <div style="display: inline-block; background: #F59E0B; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-bottom: 8px;">SURVEY</div>
+              <strong style="font-size: 15px; color: #0F172A; display: block; margin-bottom: 8px;">${survey.store_name.replace(/'/g, "\\'")}</strong>
+              <div style="font-size: 13px; color: #64748B; margin-bottom: 4px;">
+                <strong>Contact:</strong> ${survey.contact_number}
+              </div>
+              <div style="font-size: 12px; color: #94A3B8;">
+                <strong>Surveyed by:</strong> ${survey.surveyor_name}<br/>
+                <strong>Date:</strong> ${formattedDate}
+              </div>
+            </div>
+          \`);
+        `;
+      })
+      .join('\n');
+
+    const markersJS = storeMarkersJS + '\n' + surveyMarkersJS;
 
     // Add user location marker if available
     const userMarkerJS = userLocation
@@ -277,12 +421,13 @@ export default function MapScreen() {
             // Add store markers
             ${markersJS}
 
-            // Fit bounds to show all markers if we have stores
+            // Fit bounds to show all markers if we have stores or surveys
             ${
-              stores.length > 1
+              stores.length + surveys.length > 1
                 ? `
               const bounds = L.latLngBounds([
-                ${stores.map((s) => `[${s.gps_latitude}, ${s.gps_longitude}]`).join(',\n')}
+                ${stores.map((s) => `[${s.gps_latitude}, ${s.gps_longitude}]`).join(',\n')}${stores.length > 0 && surveys.length > 0 ? ',' : ''}
+                ${surveys.map((s) => `[${s.gps_latitude}, ${s.gps_longitude}]`).join(',\n')}
               ]);
               map.fitBounds(bounds, { padding: [50, 50] });
             `

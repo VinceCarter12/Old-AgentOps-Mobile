@@ -401,19 +401,22 @@ export default function AnnouncementScreen() {
 
   if (loading) {
     return (
-      <View style={styles.container}>
-        <LinearGradient
-          colors={['#0F172A', '#1E293B', '#334155']}
-          style={styles.gradient}
+      <YStack
+        flex={1}
+        justifyContent="center"
+        alignItems="center"
+        backgroundColor={THEME.background}
+      >
+        <ActivityIndicator size="large" color={THEME.primary} />
+        <Text
+          marginTop="$4"
+          color={THEME.text.secondary}
+          fontSize="$5"
+          fontWeight="600"
         >
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={THEME.primary} />
-            <Text fontSize={16} color="white" marginTop={16} fontWeight="500">
-              Loading announcements...
-            </Text>
-          </View>
-        </LinearGradient>
-      </View>
+          Loading Announcements...
+        </Text>
+      </YStack>
     );
   }
 
@@ -425,7 +428,7 @@ export default function AnnouncementScreen() {
       <View style={styles.container}>
         {/* Modern Header with Gradient */}
         <LinearGradient
-          colors={['#0F172A', '#1E293B', '#334155']}
+          colors={['#1a1817', '#2d4a3e', '#58a375']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.header}
@@ -566,7 +569,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 6,
     borderWidth: 3,
-    borderColor: '#1E293B',
+    borderColor: '#2d4a3e',
   },
   headerTitle: {
     color: '#FFFFFF',

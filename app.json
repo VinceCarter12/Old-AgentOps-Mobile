@@ -12,6 +12,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.agentops.mobile",
+      "usesNonExemptEncryption": false,
       "infoPlist": {
         "NSCameraUsageDescription": "AgentOps needs access to your camera to capture photos of deliveries, collections, and store locations.",
         "NSLocationWhenInUseUsageDescription": "AgentOps needs your location to track your route during shift hours and verify delivery and collection locations.",

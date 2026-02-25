@@ -1,14 +1,11 @@
-import { useState, useEffect } from 'react';
-import { ScrollView, TouchableOpacity, Alert, Image, StyleSheet } from 'react-native';
+import { useState, useEffect, useCallback } from 'react';
+import { ScrollView, TouchableOpacity, Alert, Image, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { YStack, XStack, Text, Spinner, Input, TextArea } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowLeft,
   Camera,
-  MapPin,
   User,
-  Phone,
-  Briefcase,
   FileText,
   CheckCircle2,
   XCircle,
@@ -19,7 +16,6 @@ import { supabase } from '../../lib/supabase';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { decode } from 'base64-arraybuffer';
 import * as FileSystem from 'expo-file-system/legacy';
 
@@ -72,8 +68,6 @@ export default function RecordVisitScreen() {
 
   // Store details
   const [storeName, setStoreName] = useState('');
-  const [storeLatitude, setStoreLatitude] = useState<number | null>(null);
-  const [storeLongitude, setStoreLongitude] = useState<number | null>(null);
 
   // Visit details
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -82,31 +76,19 @@ export default function RecordVisitScreen() {
   const [newContactPosition, setNewContactPosition] = useState('');
   const [notes, setNotes] = useState('');
 
-  useEffect(() => {
-    initialize();
-  }, []);
-
-  const initialize = async () => {
+  const initialize = useCallback(async () => {
     try {
-      // Fetch store details
-      const { data: assignment, error } = await supabase
-        .from('survey_assignments')
-        .select(`
-          survey:surveys (
-            store_name,
-            gps_latitude,
-            gps_longitude
-          )
-        `)
-        .eq('id', params.assignmentId as string)
+      // Fetch store details directly from surveys table
+      const { data: survey, error } = await supabase
+        .from('surveys')
+        .select('store_name, gps_latitude, gps_longitude')
+        .eq('id', params.surveyId as string)
         .single();
 
       if (error) throw error;
 
-      if (assignment && assignment.survey) {
-        setStoreName(assignment.survey.store_name);
-        setStoreLatitude(assignment.survey.gps_latitude);
-        setStoreLongitude(assignment.survey.gps_longitude);
+      if (survey) {
+        setStoreName(survey.store_name);
       }
 
       // Request location permission and get current location
@@ -123,12 +105,12 @@ export default function RecordVisitScreen() {
       setCurrentLocation(location);
 
       // Calculate distance from store
-      if (assignment?.survey?.gps_latitude && assignment?.survey?.gps_longitude) {
+      if (survey?.gps_latitude && survey?.gps_longitude) {
         const distance = calculateDistance(
           location.coords.latitude,
           location.coords.longitude,
-          assignment.survey.gps_latitude,
-          assignment.survey.gps_longitude
+          survey.gps_latitude,
+          survey.gps_longitude
         );
 
         setDistanceFromStore(distance);
@@ -140,7 +122,11 @@ export default function RecordVisitScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [params.surveyId]);
+
+  useEffect(() => {
+    initialize();
+  }, [initialize]);
 
   const handleTakePhoto = async () => {
     try {
@@ -276,18 +262,26 @@ export default function RecordVisitScreen() {
 
   if (loading) {
     return (
-      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
-        <Spinner size="large" color={THEME.primary} />
-      </YStack>
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={THEME.background}>
+          <Spinner size="large" color={THEME.primary} />
+        </YStack>
+      </>
     );
   }
 
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <YStack flex={1} backgroundColor={THEME.background}>
-        {/* Header */}
-        <LinearGradient
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={0}
+      >
+        <YStack flex={1} backgroundColor={THEME.background}>
+          {/* Header */}
+          <LinearGradient
           colors={[THEME.gradientStart, THEME.gradientMiddle, THEME.gradientEnd]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
@@ -348,7 +342,11 @@ export default function RecordVisitScreen() {
         </LinearGradient>
 
         {/* Content */}
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
           <YStack gap="$4">
             {/* Photo Capture */}
             <YStack style={styles.card}>
@@ -360,16 +358,16 @@ export default function RecordVisitScreen() {
               </XStack>
 
               {photoUri ? (
-                <TouchableOpacity onPress={handleTakePhoto}>
+                <TouchableOpacity onPress={handleTakePhoto} activeOpacity={0.8}>
                   <Image source={{ uri: photoUri }} style={styles.photo} />
                   <Text fontSize="$2" color={THEME.primary} textAlign="center" marginTop="$2">
                     Tap to retake
                   </Text>
                 </TouchableOpacity>
               ) : (
-                <TouchableOpacity onPress={handleTakePhoto}>
+                <TouchableOpacity onPress={handleTakePhoto} activeOpacity={0.8}>
                   <YStack style={styles.photoPlaceholder}>
-                    <Camera size={48} color={THEME.textSecondary} />
+                    <Camera size={48} color={THEME.primary} />
                     <Text fontSize="$4" fontWeight="600" color={THEME.textPrimary} marginTop="$2">
                       Take Photo
                     </Text>
@@ -457,7 +455,6 @@ export default function RecordVisitScreen() {
                 fontSize="$4"
                 padding="$3"
                 numberOfLines={4}
-                textAlignVertical="top"
               />
             </YStack>
 
@@ -465,15 +462,16 @@ export default function RecordVisitScreen() {
             <TouchableOpacity
               onPress={handleSubmit}
               disabled={!withinGeofence || !photoUri || submitting}
-              style={{
-                opacity: !withinGeofence || !photoUri || submitting ? 0.5 : 1,
-              }}
+              activeOpacity={0.8}
             >
               <LinearGradient
                 colors={[THEME.gradientMiddle, THEME.primary]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={styles.submitButton}
+                style={[
+                  styles.submitButton,
+                  { opacity: !withinGeofence || !photoUri || submitting ? 0.5 : 1 }
+                ]}
               >
                 {submitting ? (
                   <Spinner size="small" color="white" />
@@ -481,7 +479,7 @@ export default function RecordVisitScreen() {
                   <>
                     <CheckCircle2 size={24} color="white" />
                     <Text color="white" fontSize="$5" fontWeight="800">
-                      Record Visit
+                      Submit
                     </Text>
                   </>
                 )}
@@ -506,7 +504,8 @@ export default function RecordVisitScreen() {
             )}
           </YStack>
         </ScrollView>
-      </YStack>
+        </YStack>
+      </KeyboardAvoidingView>
     </>
   );
 }

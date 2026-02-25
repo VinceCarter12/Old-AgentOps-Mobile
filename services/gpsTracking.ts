@@ -130,10 +130,33 @@ export async function syncQueuedPoints(): Promise<void> {
     }
     console.log('✅ Session valid, user:', session.user.email);
 
-    // Insert GPS points directly into Supabase
+    // Validate attendance IDs exist before inserting
+    const attendanceIds = [...new Set(queue.map(p => p.attendance_id))];
+    const { data: validAttendances } = await supabase
+      .from('attendance')
+      .select('id')
+      .in('id', attendanceIds);
+
+    const validAttendanceIds = new Set(validAttendances?.map(a => a.id) || []);
+
+    // Filter out GPS points with invalid attendance IDs
+    const validPoints = queue.filter(point => validAttendanceIds.has(point.attendance_id));
+    const invalidPoints = queue.filter(point => !validAttendanceIds.has(point.attendance_id));
+
+    if (invalidPoints.length > 0) {
+      console.warn(`⚠️ Skipping ${invalidPoints.length} GPS points with invalid attendance IDs`);
+    }
+
+    if (validPoints.length === 0) {
+      console.log('ℹ️ No valid GPS points to sync, clearing queue');
+      await AsyncStorage.setItem(GPS_QUEUE_KEY, JSON.stringify([]));
+      return;
+    }
+
+    // Insert only valid GPS points into Supabase
     const { data, error } = await supabase
       .from('gps_tracking_points')
-      .insert(queue.map(point => ({
+      .insert(validPoints.map(point => ({
         user_id: point.user_id,
         attendance_id: point.attendance_id,
         latitude: point.latitude,
@@ -153,7 +176,7 @@ export async function syncQueuedPoints(): Promise<void> {
 
     // Clear the queue on successful sync
     await AsyncStorage.setItem(GPS_QUEUE_KEY, JSON.stringify([]));
-    console.log(`✅ Successfully synced ${queue.length} GPS points to Supabase`);
+    console.log(`✅ Successfully synced ${validPoints.length} GPS points to Supabase`);
   } catch (error) {
     console.error('❌ Exception while syncing GPS points:', error);
   }
@@ -167,7 +190,7 @@ export async function startGPSTracking(
   try {
     console.log('🚀 Starting GPS tracking for user:', userId, 'attendance:', attendanceId);
 
-    // Request permissions
+    // Request foreground permissions
     const { status: foregroundStatus } = await Location.requestForegroundPermissionsAsync();
     console.log('📍 Foreground permission status:', foregroundStatus);
     if (foregroundStatus !== 'granted') {
@@ -175,9 +198,12 @@ export async function startGPSTracking(
       return false;
     }
 
-    // Skip background permission for Expo Go - it won't work anyway
-    console.log('⚠️ Skipping background permission (not supported in Expo Go)');
-    console.log('📱 GPS will only track when app is open (foreground mode)');
+    // Request background permissions
+    const { status: backgroundStatus } = await Location.requestBackgroundPermissionsAsync();
+    console.log('📍 Background permission status:', backgroundStatus);
+    if (backgroundStatus !== 'granted') {
+      console.warn('⚠️ Background location permission not granted - tracking will only work in foreground');
+    }
 
     // Store tracking session info
     await AsyncStorage.setItem('tracking_user_id', userId.toString());
@@ -192,69 +218,31 @@ export async function startGPSTracking(
       locationSubscription = null;
     }
 
-    // Start FOREGROUND-ONLY location tracking (Expo Go compatible)
-    console.log('🎯 Starting FOREGROUND location tracking (Expo Go mode)');
-    console.log('⚠️ This will ONLY work when the app is OPEN');
+    // Check if background task is already registered
+    const isRegistered = await TaskManager.isTaskRegisteredAsync(LOCATION_TASK_NAME);
+    if (isRegistered) {
+      console.log('⚠️ Background task already registered, stopping first...');
+      await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
+    }
 
-    locationSubscription = await Location.watchPositionAsync(
-      {
-        accuracy: Location.Accuracy.Balanced,
-        timeInterval: 10000, // Update every 10 seconds
-        distanceInterval: 10, // Or when moved 10 meters
+    // Start BACKGROUND location tracking with notification
+    console.log('🎯 Starting BACKGROUND location tracking');
+    await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
+      accuracy: Location.Accuracy.Balanced,
+      timeInterval: 10000, // Update every 10 seconds
+      distanceInterval: 10, // Or when moved 10 meters
+      foregroundService: {
+        notificationTitle: '🚚 Shift Hours Active',
+        notificationBody: 'Tracking your route - GPS points being collected',
+        notificationColor: '#58a375',
       },
-      async (location) => {
-        console.log('🎯 Foreground location update received!');
-        console.log('📌 Location:', {
-          lat: location.coords.latitude,
-          lng: location.coords.longitude,
-          accuracy: location.coords.accuracy
-        });
+      pausesUpdatesAutomatically: false,
+      showsBackgroundLocationIndicator: true,
+    });
 
-        try {
-          // Get tracking session info
-          const userId = await AsyncStorage.getItem('tracking_user_id');
-          const attendanceId = await AsyncStorage.getItem('tracking_attendance_id');
-
-          console.log('👤 Tracking session - User ID:', userId, 'Attendance ID:', attendanceId);
-
-          if (!userId || !attendanceId) {
-            console.log('⚠️ No tracking session active - skipping GPS point');
-            return;
-          }
-
-          const gpsPoint: GPSPoint = {
-            user_id: parseInt(userId),
-            attendance_id: parseInt(attendanceId),
-            latitude: location.coords.latitude,
-            longitude: location.coords.longitude,
-            accuracy: location.coords.accuracy,
-            timestamp: new Date(location.timestamp).toISOString(),
-            speed: location.coords.speed,
-            heading: location.coords.heading,
-          };
-
-          console.log('💾 Adding GPS point to queue:', gpsPoint);
-
-          // Add to queue
-          await addToQueue(gpsPoint);
-
-          // Try to sync if online
-          const netInfo = await NetInfo.fetch();
-          if (netInfo.isConnected) {
-            console.log('🌐 Online - attempting to sync');
-            await syncQueuedPoints();
-          } else {
-            console.log('📵 Offline - GPS point queued for later sync');
-          }
-        } catch (err) {
-          console.error('❌ Error processing location:', err);
-        }
-      }
-    );
-
-    console.log('✅ GPS tracking started successfully (FOREGROUND ONLY)!');
-    console.log('📱 Keep the app OPEN to collect GPS points');
-    console.log('⚠️ GPS tracking will STOP if you minimize/close the app');
+    console.log('✅ Background GPS tracking started successfully!');
+    console.log('📱 Tracking will continue even when app is minimized/closed');
+    console.log('🔔 Notification will show "Shift Hours Active"');
     return true;
   } catch (error) {
     console.error('❌ Error starting GPS tracking:', error);
@@ -265,13 +253,18 @@ export async function startGPSTracking(
 // Stop GPS tracking
 export async function stopGPSTracking(): Promise<void> {
   try {
+    // Stop background location task if registered
+    const isRegistered = await TaskManager.isTaskRegisteredAsync(LOCATION_TASK_NAME);
+    if (isRegistered) {
+      await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
+      console.log('✅ Background location tracking stopped');
+    }
+
     // Stop foreground location subscription
     if (locationSubscription) {
       locationSubscription.remove();
       locationSubscription = null;
       console.log('✅ Foreground location subscription stopped');
-    } else {
-      console.log('⚠️ No active location subscription to stop');
     }
 
     // Final sync attempt
@@ -282,7 +275,7 @@ export async function stopGPSTracking(): Promise<void> {
     await AsyncStorage.removeItem('tracking_attendance_id');
     await AsyncStorage.setItem('tracking_active', 'false');
 
-    console.log('GPS tracking stopped');
+    console.log('✅ GPS tracking stopped - Notification removed');
   } catch (error) {
     console.error('Error stopping GPS tracking:', error);
     // Still clear tracking session even if stop fails

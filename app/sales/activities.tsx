@@ -1,181 +1,87 @@
 import { useState, useEffect } from 'react';
-import { ScrollView, TouchableOpacity, StyleSheet, View, RefreshControl } from 'react-native';
-import { Text, YStack, XStack, Spinner } from 'tamagui';
-import { useRouter } from 'expo-router';
 import {
-  ClipboardList,
-  Phone,
-  Mail,
-  FileText,
-  UserPlus,
-  Share2,
-  MessageCircle,
-  Calendar,
-  Car,
-  Package,
-  Palette,
-  ShoppingCart,
-  Users,
-  AlertCircle,
-  Truck,
-  ChevronRight,
-  Plus,
-} from '@tamagui/lucide-icons';
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+  Image,
+  StyleSheet,
+  Modal,
+  Dimensions,
+} from 'react-native';
+import { YStack, XStack, Text, Card, Spinner } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
+import {
+  ArrowLeft,
+  Calendar,
+  MapPin,
+  FileText,
+  X,
+  ZoomIn,
+} from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { useRouter, Stack } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 
-// Activity types with icons and colors
-const ACTIVITY_TYPES = [
-  {
-    type: 'Cold Calling',
-    icon: Phone,
-    color: '#3b82f6',
-    bgColor: '#dbeafe',
-    description: 'Making calls to prospective clients',
-  },
-  {
-    type: 'Cold Email',
-    icon: Mail,
-    color: '#8b5cf6',
-    bgColor: '#ede9fe',
-    description: 'Sending emails to potential customers',
-  },
-  {
-    type: 'Preparation of Quotation',
-    icon: FileText,
-    color: '#10b981',
-    bgColor: '#d1fae5',
-    description: 'Creating price quotes for clients',
-  },
-  {
-    type: 'Follow up on clients',
-    icon: UserPlus,
-    color: '#f59e0b',
-    bgColor: '#fef3c7',
-    description: 'Following up with existing clients',
-  },
-  {
-    type: 'Reviving of dormant clients',
-    icon: Users,
-    color: '#ef4444',
-    bgColor: '#fee2e2',
-    description: 'Re-engaging inactive customers',
-  },
-  {
-    type: 'Prospecting of clients via Social Media',
-    icon: Share2,
-    color: '#06b6d4',
-    bgColor: '#cffafe',
-    description: 'Finding leads through social platforms',
-  },
-  {
-    type: 'Replying to inquiries on both email and calls',
-    icon: MessageCircle,
-    color: '#8b5cf6',
-    bgColor: '#ede9fe',
-    description: 'Responding to customer queries',
-  },
-  {
-    type: 'Preparation of to do list for the following week',
-    icon: ClipboardList,
-    color: '#6366f1',
-    bgColor: '#e0e7ff',
-    description: 'Planning next week\'s tasks',
-  },
-  {
-    type: 'Reservation of vehicle/s',
-    icon: Car,
-    color: '#14b8a6',
-    bgColor: '#ccfbf1',
-    description: 'Booking vehicles for field work',
-  },
-  {
-    type: 'Requesting for samples and marketing materials',
-    icon: Package,
-    color: '#f97316',
-    bgColor: '#ffedd5',
-    description: 'Ordering samples and promo items',
-  },
-  {
-    type: 'Request for design for new PL clients',
-    icon: Palette,
-    color: '#ec4899',
-    bgColor: '#fce7f3',
-    description: 'Design requests for private label',
-  },
-  {
-    type: 'Place Internal PO\'s to Sales Support',
-    icon: ShoppingCart,
-    color: '#10b981',
-    bgColor: '#d1fae5',
-    description: 'Creating internal purchase orders',
-  },
-  {
-    type: 'Attend monthly Sales Comm',
-    icon: Users,
-    color: '#3b82f6',
-    bgColor: '#dbeafe',
-    description: 'Participating in sales meetings',
-  },
-  {
-    type: 'Attend to walk in clients',
-    icon: UserPlus,
-    color: '#f59e0b',
-    bgColor: '#fef3c7',
-    description: 'Handling walk-in customers',
-  },
-  {
-    type: 'Attend to issues/concerns of clients',
-    icon: AlertCircle,
-    color: '#ef4444',
-    bgColor: '#fee2e2',
-    description: 'Resolving client problems',
-  },
-  {
-    type: 'Follow up on delivery',
-    icon: Truck,
-    color: '#14b8a6',
-    bgColor: '#ccfbf1',
-    description: 'Tracking delivery status',
-  },
-  {
-    type: 'Follow up on samples',
-    icon: Package,
-    color: '#8b5cf6',
-    bgColor: '#ede9fe',
-    description: 'Checking sample status',
-  },
-  {
-    type: 'Request for pricing on special blend/s',
-    icon: FileText,
-    color: '#06b6d4',
-    bgColor: '#cffafe',
-    description: 'Getting quotes for custom blends',
-  },
-];
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const THEME = {
+  primary: '#58a375',
+  gradientStart: '#1a1817',
+  gradientMiddle: '#2d4a3e',
+  gradientEnd: '#58a375',
+  background: '#F8FAFC',
+  cardBg: '#FFFFFF',
+  textPrimary: '#0F172A',
+  textSecondary: '#64748B',
+  textTertiary: '#94A3B8',
+};
+
+const ACTIVITY_LABELS: Record<string, string> = {
+  COLD_CALL: 'Cold Call',
+  COLD_EMAIL: 'Cold Email',
+  QUOTATION_PREP: 'Quotation Preparation',
+  CLIENT_FOLLOWUP: 'Client Follow-up',
+  REVIVE_DORMANT: 'Revive Dormant Client',
+  SOCIAL_PROSPECTING: 'Social Media Prospecting',
+  EMAIL_INQUIRY_REPLY: 'Email Inquiry Reply',
+  CALL_INQUIRY_REPLY: 'Call Inquiry Reply',
+  WEEKLY_TODO_PREP: 'Weekly To-Do Preparation',
+  VEHICLE_RESERVATION: 'Vehicle Reservation',
+  SAMPLE_REQUEST: 'Sample Request',
+  MARKETING_MATERIAL_REQUEST: 'Marketing Material Request',
+  DESIGN_REQUEST: 'Design Request',
+  INTERNAL_PO: 'Internal PO',
+  SALES_MEETING: 'Sales Meeting',
+  WALKIN_CLIENT: 'Walk-in Client',
+  CLIENT_ISSUE: 'Client Issue',
+  DELIVERY_FOLLOWUP: 'Delivery Follow-up',
+  SAMPLE_FOLLOWUP: 'Sample Follow-up',
+  PRICING_REQUEST: 'Pricing Request',
+  STORE_VISIT: 'Store Visit',
+  OTHER: 'Other',
+};
 
 interface Activity {
-  id: string;
+  id: number;
   activity_type: string;
   activity_date: string;
-  start_time: string;
-  end_time: string;
-  duration_minutes: number;
-  notes: string;
-  store_name: string | null;
-  proof_photo_url: string | null;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  created_at: string;
+  proof_image_url: string;
+  notes: string | null;
+  gps_latitude: number | null;
+  gps_longitude: number | null;
+  client_name: string | null;
+  client_contact: string | null;
+  survey_id: number | null;
 }
 
 export default function ActivitiesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [activities, setActivities] = useState<Activity[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   useEffect(() => {
     fetchActivities();
@@ -183,15 +89,32 @@ export default function ActivitiesScreen() {
 
   const fetchActivities = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
+      // Get user ID
+      const { data: userData } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', session.user.email)
+        .single();
+
+      if (!userData) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
+      // Fetch activities
       const { data, error } = await supabase
         .from('sales_activities')
         .select('*')
-        .eq('sales_agent_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(20);
+        .eq('sales_agent_id', userData.id)
+        .order('activity_date', { ascending: false });
 
       if (error) throw error;
 
@@ -209,247 +132,280 @@ export default function ActivitiesScreen() {
     fetchActivities();
   };
 
-  const handleActivityPress = (activityType: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push({
-      pathname: '/sales/add-activity',
-      params: { activityType },
-    });
-  };
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
 
-  const getActivityInfo = (type: string) => {
-    return ACTIVITY_TYPES.find((a) => a.type === type) || ACTIVITY_TYPES[0];
-  };
+    const isToday = date.toDateString() === today.toDateString();
+    const isYesterday = date.toDateString() === yesterday.toDateString();
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'APPROVED':
-        return { color: '#10b981', bgColor: '#d1fae5', text: 'Approved' };
-      case 'REJECTED':
-        return { color: '#ef4444', bgColor: '#fee2e2', text: 'Rejected' };
-      default:
-        return { color: '#f59e0b', bgColor: '#fef3c7', text: 'Pending' };
+    if (isToday) {
+      return `Today at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
+    } else if (isYesterday) {
+      return `Yesterday at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
+    } else {
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) +
+        ` at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
     }
+  };
+
+  const handleImagePress = (imageUrl: string) => {
+    setSelectedImage(imageUrl);
   };
 
   if (loading) {
     return (
-      <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor="#f8fafc">
-        <Spinner size="large" color="#2b805c" />
-        <Text marginTop="$4" color="#64748b" fontSize={15}>
-          Loading activities...
-        </Text>
-      </YStack>
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <YStack
+          flex={1}
+          justifyContent="center"
+          alignItems="center"
+          backgroundColor={THEME.background}
+        >
+          <Spinner size="large" color={THEME.primary} />
+        </YStack>
+      </>
     );
   }
 
   return (
-    <YStack flex={1} backgroundColor="#f8fafc">
-      {/* Header */}
-      <LinearGradient
-        colors={['#1e5c44', '#2b805c']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.header, { paddingTop: insets.top + 20 }]}
-      >
-        <YStack gap="$1">
-          <Text fontSize={28} fontWeight="800" color="white">
-            Daily Activities
-          </Text>
-          <Text fontSize={15} color="white" opacity={0.9}>
-            Log your daily sales activities
-          </Text>
-        </YStack>
-
-        {/* Stats */}
-        <XStack gap="$3" marginTop="$4">
-          <View style={styles.statCard}>
-            <Text fontSize={24} fontWeight="800" color="white">
-              {activities.filter((a) => a.status === 'APPROVED').length}
-            </Text>
-            <Text fontSize={12} color="white" opacity={0.8}>
-              Approved
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text fontSize={24} fontWeight="800" color="white">
-              {activities.filter((a) => a.status === 'PENDING').length}
-            </Text>
-            <Text fontSize={12} color="white" opacity={0.8}>
-              Pending
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text fontSize={24} fontWeight="800" color="white">
-              {activities.length}
-            </Text>
-            <Text fontSize={12} color="white" opacity={0.8}>
-              Total
-            </Text>
-          </View>
-        </XStack>
-      </LinearGradient>
-
-      <ScrollView
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2b805c" />
-        }
-        showsVerticalScrollIndicator={false}
-      >
-        <YStack padding="$4" gap="$4">
-          {/* Activity Types Grid */}
-          <YStack gap="$3">
-            <Text fontSize={18} fontWeight="700" color="#1e293b">
-              Select Activity Type
-            </Text>
-
-            {ACTIVITY_TYPES.map((activity) => {
-              const Icon = activity.icon;
-              return (
-                <TouchableOpacity
-                  key={activity.type}
-                  onPress={() => handleActivityPress(activity.type)}
-                  activeOpacity={0.7}
-                  style={styles.activityCard}
-                >
-                  <XStack alignItems="center" gap="$3" flex={1}>
-                    <View
-                      style={[
-                        styles.activityIcon,
-                        { backgroundColor: activity.bgColor },
-                      ]}
-                    >
-                      <Icon size={24} color={activity.color} />
-                    </View>
-                    <YStack flex={1}>
-                      <Text fontSize={15} fontWeight="600" color="#1e293b">
-                        {activity.type}
-                      </Text>
-                      <Text fontSize={13} color="#64748b" marginTop="$1">
-                        {activity.description}
-                      </Text>
-                    </YStack>
-                    <ChevronRight size={20} color="#94a3b8" />
-                  </XStack>
-                </TouchableOpacity>
-              );
-            })}
-          </YStack>
-
-          {/* Recent Activities */}
-          {activities.length > 0 && (
-            <YStack gap="$3" marginTop="$4">
-              <Text fontSize={18} fontWeight="700" color="#1e293b">
-                Recent Activities
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <YStack flex={1} backgroundColor={THEME.background}>
+        {/* Header */}
+        <LinearGradient
+          colors={[THEME.gradientStart, THEME.gradientMiddle, THEME.gradientEnd]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.header, { paddingTop: insets.top + 16 }]}
+        >
+          <XStack alignItems="center" gap="$3" marginBottom="$3">
+            <TouchableOpacity onPress={() => router.back()}>
+              <YStack style={styles.backButton}>
+                <ArrowLeft size={24} color="#FFFFFF" />
+              </YStack>
+            </TouchableOpacity>
+            <YStack flex={1}>
+              <Text color="#FFFFFF" fontSize="$8" fontWeight="800">
+                My Activities
               </Text>
+              <Text color="#FFFFFF" fontSize="$3" opacity={0.9}>
+                {activities.length} {activities.length === 1 ? 'activity' : 'activities'} recorded
+              </Text>
+            </YStack>
+          </XStack>
+        </LinearGradient>
 
-              {activities.map((activity) => {
-                const info = getActivityInfo(activity.activity_type);
-                const Icon = info.icon;
-                const statusInfo = getStatusColor(activity.status);
+        {/* Activities List */}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[THEME.primary]}
+              tintColor={THEME.primary}
+            />
+          }
+        >
+          {activities.length === 0 ? (
+            <Card
+              backgroundColor={THEME.cardBg}
+              padding="$6"
+              marginTop="$8"
+              borderRadius="$5"
+              alignItems="center"
+            >
+              <FileText size={64} color={THEME.textTertiary} strokeWidth={1.5} />
+              <Text
+                fontSize="$6"
+                fontWeight="700"
+                color={THEME.textPrimary}
+                marginTop="$4"
+                textAlign="center"
+              >
+                No Activities Yet
+              </Text>
+              <Text
+                fontSize="$3"
+                color={THEME.textSecondary}
+                marginTop="$2"
+                textAlign="center"
+              >
+                Start recording your sales activities to track your progress
+              </Text>
+            </Card>
+          ) : (
+            <YStack gap="$3">
+              {activities.map((activity) => (
+                <Card
+                  key={activity.id}
+                  backgroundColor={THEME.cardBg}
+                  padding="$4"
+                  borderRadius="$4"
+                  borderLeftWidth={4}
+                  borderLeftColor={THEME.primary}
+                >
+                  <YStack gap="$3">
+                    {/* Activity Type & Date */}
+                    <YStack gap="$1">
+                      <Text fontSize="$5" fontWeight="700" color={THEME.textPrimary}>
+                        {ACTIVITY_LABELS[activity.activity_type] || activity.activity_type}
+                      </Text>
+                      <XStack alignItems="center" gap="$1">
+                        <Calendar size={12} color={THEME.textTertiary} />
+                        <Text fontSize="$2" color={THEME.textTertiary}>
+                          {formatDate(activity.activity_date)}
+                        </Text>
+                      </XStack>
+                    </YStack>
 
-                return (
-                  <View key={activity.id} style={styles.recentCard}>
-                    <XStack alignItems="flex-start" gap="$3">
-                      <View
-                        style={[
-                          styles.recentIcon,
-                          { backgroundColor: info.bgColor },
-                        ]}
-                      >
-                        <Icon size={20} color={info.color} />
-                      </View>
-                      <YStack flex={1}>
-                        <Text fontSize={14} fontWeight="600" color="#1e293b">
-                          {activity.activity_type}
+                    {/* Proof Image Thumbnail */}
+                    <TouchableOpacity onPress={() => handleImagePress(activity.proof_image_url)}>
+                      <YStack position="relative">
+                        <Image
+                          source={{ uri: activity.proof_image_url }}
+                          style={styles.thumbnail}
+                          resizeMode="cover"
+                        />
+                        <YStack style={styles.zoomOverlay}>
+                          <ZoomIn size={20} color="white" />
+                        </YStack>
+                      </YStack>
+                    </TouchableOpacity>
+
+                    {/* Client Info */}
+                    {activity.client_name && (
+                      <YStack backgroundColor="$gray2" padding="$2" borderRadius="$2">
+                        <Text fontSize="$2" color={THEME.textSecondary}>
+                          Client: <Text fontWeight="600" color={THEME.textPrimary}>{activity.client_name}</Text>
                         </Text>
-                        <Text fontSize={12} color="#64748b" marginTop="$1">
-                          {new Date(activity.activity_date).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          })}
-                          {' • '}
-                          {activity.start_time.slice(0, 5)} - {activity.end_time.slice(0, 5)}
-                        </Text>
-                        {activity.store_name && (
-                          <Text fontSize={12} color="#64748b" marginTop="$1">
-                            📍 {activity.store_name}
+                        {activity.client_contact && (
+                          <Text fontSize="$2" color={THEME.textSecondary}>
+                            Contact: <Text fontWeight="600" color={THEME.textPrimary}>{activity.client_contact}</Text>
                           </Text>
                         )}
                       </YStack>
-                      <View
-                        style={[
-                          styles.statusBadge,
-                          { backgroundColor: statusInfo.bgColor },
-                        ]}
-                      >
-                        <Text
-                          fontSize={11}
-                          fontWeight="700"
-                          color={statusInfo.color}
-                        >
-                          {statusInfo.text}
+                    )}
+
+                    {/* Notes */}
+                    {activity.notes && (
+                      <YStack>
+                        <Text fontSize="$2" color={THEME.textSecondary} marginBottom="$1">
+                          Notes:
                         </Text>
-                      </View>
-                    </XStack>
-                  </View>
-                );
-              })}
+                        <Text fontSize="$3" color={THEME.textPrimary} lineHeight={20}>
+                          {activity.notes}
+                        </Text>
+                      </YStack>
+                    )}
+
+                    {/* Location */}
+                    {activity.gps_latitude && activity.gps_longitude && (
+                      <XStack alignItems="center" gap="$2" paddingTop="$2" borderTopWidth={1} borderTopColor="$gray4">
+                        <MapPin size={14} color={THEME.textTertiary} />
+                        <Text fontSize="$2" color={THEME.textTertiary}>
+                          {activity.gps_latitude.toFixed(6)}, {activity.gps_longitude.toFixed(6)}
+                        </Text>
+                      </XStack>
+                    )}
+                  </YStack>
+                </Card>
+              ))}
             </YStack>
           )}
+        </ScrollView>
 
-          {/* Bottom spacing */}
-          <YStack height={20} />
-        </YStack>
-      </ScrollView>
-    </YStack>
+        {/* Image Viewer Modal */}
+        <Modal
+          visible={selectedImage !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setSelectedImage(null)}
+        >
+          <YStack style={styles.modalOverlay}>
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={() => setSelectedImage(null)}
+            >
+              <YStack style={styles.closeButtonInner}>
+                <X size={24} color="white" />
+              </YStack>
+            </TouchableOpacity>
+            {selectedImage && (
+              <Image
+                source={{ uri: selectedImage }}
+                style={styles.fullImage}
+                resizeMode="contain"
+              />
+            )}
+          </YStack>
+        </Modal>
+      </YStack>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   header: {
-    paddingBottom: 24,
     paddingHorizontal: 20,
+    paddingBottom: 24,
   },
-  statCard: {
-    flex: 1,
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: 14,
-    padding: 14,
+    justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
-  activityCard: {
-    backgroundColor: 'white',
-    borderRadius: 16,
+  scrollContent: {
     padding: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    paddingBottom: 32,
   },
-  activityIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+  thumbnail: {
+    width: '100%',
+    height: 150,
+    borderRadius: 8,
+  },
+  zoomOverlay: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderRadius: 20,
+    width: 36,
+    height: 36,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  recentCard: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  recentIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.95)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+  closeButton: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
+    zIndex: 10,
+  },
+  closeButtonInner: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fullImage: {
+    width: SCREEN_WIDTH,
+    height: '80%',
   },
 });

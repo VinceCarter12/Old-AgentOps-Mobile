@@ -9,14 +9,14 @@
       "distribution": "internal",
       "ios": {
         "resourceClass": "m-medium",
-        "simulator": true
+        "simulator": false
       },
       "android": {
         "buildType": "apk",
         "gradleCommand": ":app:assembleDebug"
       },
       "env": {
-        "APP_VARIANT": "development"
+        "APP_VARIANT": "production"
       }
     },
     "preview": {
