@@ -55,106 +55,94 @@ export default function CollectorStoresScreen() {
   const fetchAssignedStores = async (userId: string) => {
     setLoading(true);
     try {
-      console.log('Fetching assignments for user:', userId);
+      console.log('Fetching collection orders for user:', userId);
 
-      // Get stores assigned to this collector via collector_store_assignments
-      const { data: assignmentsData, error: assignmentsError } = await supabase
-        .from('collector_store_assignments')
-        .select('store_id, priority')
-        .eq('collector_id', userId)
-        .eq('status', 'ACTIVE');
+      // Get the user's integer ID from users table
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', (await supabase.auth.getUser()).data.user?.email)
+        .single();
 
-      if (assignmentsError) {
-        console.error('Assignments error:', assignmentsError);
-        console.error('Error message:', assignmentsError.message);
-        console.error('Error details:', assignmentsError.details);
-        console.error('Error hint:', assignmentsError.hint);
-        throw assignmentsError;
+      if (userError || !userData) {
+        throw new Error('User not found in system');
       }
 
-      console.log('Assignments found:', assignmentsData?.length || 0);
+      console.log('User integer ID:', userData.id);
 
-      if (!assignmentsData || assignmentsData.length === 0) {
+      // Get orders assigned to this collector with outstanding balance
+      const { data: ordersData, error: ordersError } = await supabase
+        .from('orders')
+        .select(`
+          id,
+          order_number,
+          store_name,
+          total_amount,
+          amount_paid,
+          balance,
+          status,
+          survey_id,
+          collector_assigned_at,
+          survey:surveys!survey_id (
+            id,
+            store_name,
+            address,
+            contact_person,
+            contact_number,
+            city
+          )
+        `)
+        .eq('collector_assigned_to', userData.id)
+        .gt('balance', 0)
+        .order('collector_assigned_at', { ascending: false });
+
+      if (ordersError) {
+        console.error('Orders error:', ordersError);
+        throw ordersError;
+      }
+
+      console.log('Collection orders found:', ordersData?.length || 0);
+
+      if (!ordersData || ordersData.length === 0) {
         setStores([]);
         setLoading(false);
         return;
       }
 
-      // Get store IDs
-      const storeIds = assignmentsData.map(a => a.store_id);
+      // Group orders by store and calculate totals
+      const storeMap = new Map<string, any>();
 
-      // Fetch store details for assigned stores only
-      console.log('Fetching store details for IDs:', storeIds);
-      const { data: storesData, error: storesError } = await supabase
-        .from('stores')
-        .select('*')
-        .in('id', storeIds)
-        .order('store_name');
+      ordersData.forEach(order => {
+        const storeKey = order.survey_id?.toString() || order.store_name;
+        if (!storeMap.has(storeKey)) {
+          storeMap.set(storeKey, {
+            id: order.survey_id || order.id,
+            store_name: order.survey?.store_name || order.store_name,
+            address: order.survey?.address || 'N/A',
+            contact_person: order.survey?.contact_person || null,
+            total_balance: 0,
+            last_collection_date: order.collector_assigned_at,
+            transaction_count: 0,
+            orders: []
+          });
+        }
 
-      if (storesError) {
-        console.error('Stores error:', storesError);
-        console.error('Error message:', storesError.message);
-        console.error('Error details:', storesError.details);
-        throw storesError;
-      }
+        const store = storeMap.get(storeKey);
+        store.total_balance += parseFloat(order.balance.toString());
+        store.transaction_count += 1;
+        store.orders.push(order);
+      });
 
-      console.log('Stores found:', storesData?.length || 0);
+      const storesData = Array.from(storeMap.values());
 
-      if (!storesData) {
-        setStores([]);
-        return;
-      }
+      console.log('Stores with balances:', storesData.length);
 
-      // For each store, calculate outstanding balance
-      const storesWithBalances = await Promise.all(
-        storesData.map(async (store) => {
-          // Get all transactions for this store
-          const { data: transactions } = await supabase
-            .from('transactions')
-            .select('id, total_amount')
-            .eq('store_id', store.id);
-
-          if (!transactions || transactions.length === 0) {
-            return null; // Skip stores with no transactions
-          }
-
-          // Get all collection records for this store's transactions
-          const transactionIds = transactions.map(t => t.id);
-          const { data: collections } = await supabase
-            .from('collection_records')
-            .select('amount_paid')
-            .in('transaction_id', transactionIds);
-
-          // Calculate balances
-          const totalAmount = transactions.reduce((sum, t) => sum + parseFloat(t.total_amount.toString()), 0);
-          const totalPaid = collections?.reduce((sum, c) => sum + parseFloat(c.amount_paid.toString()), 0) || 0;
-          const balance = totalAmount - totalPaid;
-
-          // Get last collection date
-          const { data: lastCollection } = await supabase
-            .from('collection_records')
-            .select('collected_at')
-            .in('transaction_id', transactionIds)
-            .order('collected_at', { ascending: false })
-            .limit(1)
-            .single();
-
-          return {
-            id: store.id,
-            store_name: store.store_name,
-            address: store.address,
-            contact_person: store.contact_person,
-            total_balance: balance,
-            last_collection_date: lastCollection?.collected_at || null,
-            transaction_count: transactions.length,
-          };
-        })
-      );
-
-      // Filter out nulls and sort by balance (highest first)
-      const validStores = storesWithBalances
-        .filter((s): s is StoreWithBalance => s !== null)
+      // Sort by balance (highest first)
+      const validStores = storesData
+        .filter(store => store.total_balance > 0)
         .sort((a, b) => b.total_balance - a.total_balance);
+
+      console.log('Valid stores with balances:', validStores.length);
 
       setStores(validStores);
     } catch (error: any) {

@@ -445,8 +445,20 @@ export default function ShiftHoursScreen() {
     console.log("⏰ Execute Clock In called");
     setLoading(true);
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const now = new Date().toISOString();
+      const nowDate = new Date();
+      const today = nowDate.toISOString().split("T")[0];
+
+      // Format as local time string for database (timestamp without timezone)
+      const year = nowDate.getFullYear();
+      const month = String(nowDate.getMonth() + 1).padStart(2, '0');
+      const day = String(nowDate.getDate()).padStart(2, '0');
+      const hours = String(nowDate.getHours()).padStart(2, '0');
+      const minutes = String(nowDate.getMinutes()).padStart(2, '0');
+      const seconds = String(nowDate.getSeconds()).padStart(2, '0');
+      const milliseconds = String(nowDate.getMilliseconds()).padStart(3, '0');
+
+      const now = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}.${milliseconds}`;
+
       console.log(
         "📅 Clock in - Date:",
         today,
@@ -605,8 +617,19 @@ export default function ShiftHoursScreen() {
   const executeClockOut = async () => {
     setLoading(true);
     try {
-      const now = new Date().toISOString();
-      const today = new Date().toISOString().split("T")[0];
+      const nowDate = new Date();
+      const today = nowDate.toISOString().split("T")[0];
+
+      // Format as local time string for database (timestamp without timezone)
+      const year = nowDate.getFullYear();
+      const month = String(nowDate.getMonth() + 1).padStart(2, '0');
+      const day = String(nowDate.getDate()).padStart(2, '0');
+      const hours = String(nowDate.getHours()).padStart(2, '0');
+      const minutes = String(nowDate.getMinutes()).padStart(2, '0');
+      const seconds = String(nowDate.getSeconds()).padStart(2, '0');
+      const milliseconds = String(nowDate.getMilliseconds()).padStart(3, '0');
+
+      const now = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}.${milliseconds}`;
 
       const updateData = {
         clock_out_time: now,
@@ -680,24 +703,24 @@ export default function ShiftHoursScreen() {
   const getWorkDuration = () => {
     if (!todayAttendance?.clock_in_time) return "0h 0m";
 
-    const startTime = new Date(todayAttendance.clock_in_time);
+    // Parse timestamps correctly (handle both ISO and PostgreSQL formats)
+    const parseTimestamp = (timeStr: string) => {
+      if (timeStr.includes('T') || timeStr.includes('Z')) {
+        return new Date(timeStr);
+      } else {
+        // PostgreSQL timestamp without timezone - treat as local time
+        return new Date(timeStr.replace(' ', 'T'));
+      }
+    };
+
+    const startTime = parseTimestamp(todayAttendance.clock_in_time);
     const endTime = todayAttendance.clock_out_time
-      ? new Date(todayAttendance.clock_out_time)
-      : currentTime;
+      ? parseTimestamp(todayAttendance.clock_out_time)
+      : new Date(); // Use fresh Date() for real-time updates
 
     const diff = endTime.getTime() - startTime.getTime();
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-
-    // Debug logging
-    console.log('⏱️ Duration Calculation:');
-    console.log('  Clock In (stored):', todayAttendance.clock_in_time);
-    console.log('  Clock In (parsed):', startTime.toISOString(), '/', startTime.toLocaleTimeString());
-    console.log('  Clock Out (stored):', todayAttendance.clock_out_time || 'Not clocked out');
-    console.log('  End Time (parsed):', endTime.toISOString(), '/', endTime.toLocaleTimeString());
-    console.log('  Current Time:', currentTime.toISOString(), '/', currentTime.toLocaleTimeString());
-    console.log('  Difference (ms):', diff);
-    console.log('  Duration:', `${hours}h ${minutes}m`);
 
     return `${hours}h ${minutes}m`;
   };
@@ -844,60 +867,92 @@ export default function ShiftHoursScreen() {
 
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         {/* Status Card with Enhanced Design */}
-        <Card
-          backgroundColor={
-            isClockedIn
-              ? THEME.success
-              : isClockedOut
-                ? THEME.primary
-                : THEME.cardBg
-          }
-          padding="$5"
-          marginBottom="$4"
-          borderRadius="$5"
-          borderWidth={isClockedIn || isClockedOut ? 0 : 1}
-          borderColor="$gray4"
-        >
-          <YStack alignItems="center" gap="$3">
-            {isClockedIn ? (
-              <>
-                <CheckCircle2 size={56} color="#ffffff" strokeWidth={2.5} />
-                <Text
-                  fontSize="$6"
-                  fontWeight="800"
-                  color="#ffffff"
-                  textAlign="center"
-                >
-                  Currently Working
-                </Text>
-                <Text
-                  fontSize="$4"
-                  color="rgba(255,255,255,0.9)"
-                  textAlign="center"
-                >
-                  You&apos;re clocked in for the day
-                </Text>
-              </>
-            ) : isClockedOut ? (
-              <>
-                <CircleCheckBig size={56} color="#ffffff" strokeWidth={2.5} />
-                <Text
-                  fontSize="$6"
-                  fontWeight="800"
-                  color="#ffffff"
-                  textAlign="center"
-                >
-                  Work Day Completed
-                </Text>
-                <Text
-                  fontSize="$4"
-                  color="rgba(255,255,255,0.9)"
-                  textAlign="center"
-                >
-                  Great job today!
-                </Text>
-              </>
-            ) : (
+        {isClockedIn ? (
+          <LinearGradient
+            colors={[THEME.primary, THEME.primaryDark]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              padding: 16,
+              marginBottom: 16,
+              borderRadius: 12,
+            }}
+          >
+            <XStack alignItems="center" gap="$3" marginBottom="$2">
+              <YStack
+                width={36}
+                height={36}
+                borderRadius={18}
+                backgroundColor="rgba(255, 255, 255, 0.2)"
+                justifyContent="center"
+                alignItems="center"
+              >
+                <CheckCircle2 size={20} color="#ffffff" strokeWidth={2.5} />
+              </YStack>
+              <Text
+                fontSize="$5"
+                fontWeight="800"
+                color="#ffffff"
+              >
+                Currently Working
+              </Text>
+            </XStack>
+            <Text
+              fontSize="$3"
+              color="rgba(255,255,255,0.9)"
+              marginLeft="$10"
+            >
+              You&apos;re clocked in for the day
+            </Text>
+          </LinearGradient>
+        ) : isClockedOut ? (
+          <LinearGradient
+            colors={['#dc2626', '#ef4444', '#f87171']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              padding: 16,
+              marginBottom: 16,
+              borderRadius: 12,
+            }}
+          >
+            <XStack alignItems="center" gap="$3" marginBottom="$2">
+              <YStack
+                width={36}
+                height={36}
+                borderRadius={18}
+                backgroundColor="rgba(255, 255, 255, 0.2)"
+                justifyContent="center"
+                alignItems="center"
+              >
+                <CircleCheckBig size={20} color="#ffffff" strokeWidth={2.5} />
+              </YStack>
+              <Text
+                fontSize="$5"
+                fontWeight="800"
+                color="#ffffff"
+              >
+                Work Day Completed
+              </Text>
+            </XStack>
+            <Text
+              fontSize="$3"
+              color="rgba(255,255,255,0.9)"
+              marginLeft="$10"
+            >
+              Great job today!
+            </Text>
+          </LinearGradient>
+        ) : (
+          <Card
+            backgroundColor={THEME.cardBg}
+            padding="$5"
+            marginBottom="$4"
+            borderRadius="$5"
+            borderWidth={1}
+            borderColor="$gray4"
+          >
+            <YStack alignItems="center" gap="$3">
               <>
                 <Clock size={56} color={THEME.primary} strokeWidth={2.5} />
                 <Text
@@ -916,121 +971,195 @@ export default function ShiftHoursScreen() {
                   Clock in when you&apos;re ready
                 </Text>
               </>
-            )}
-          </YStack>
-        </Card>
+              )}
+            </YStack>
+          </Card>
+        )}
 
-        {/* Today's Summary - Enhanced Design */}
+        {/* Today's Summary - Compact Modern Design */}
         {todayAttendance?.clock_in_time && (
           <Card
             backgroundColor={THEME.cardBg}
-            padding="$5"
+            padding="$4"
             marginBottom="$4"
-            borderRadius="$5"
+            borderRadius="$4"
             borderWidth={1}
-            borderColor="$gray4"
+            borderColor="#E5E7EB"
+            shadowColor="#000"
+            shadowOffset={{ width: 0, height: 1 }}
+            shadowOpacity={0.05}
+            shadowRadius={2}
+            elevation={2}
           >
             <Text
-              fontSize="$6"
+              fontSize="$5"
               fontWeight="700"
-              marginBottom="$4"
+              marginBottom="$3"
               color={THEME.textPrimary}
             >
               Today&apos;s Summary
             </Text>
 
-            <YStack gap="$4">
-              <XStack justifyContent="space-between" alignItems="center">
-                <XStack alignItems="center" gap="$2">
-                  <LogIn size={20} color={THEME.success} />
-                  <Text
-                    color={THEME.textSecondary}
-                    fontSize="$4"
-                    fontWeight="500"
-                  >
-                    Clock In
-                  </Text>
-                </XStack>
-                <Text fontWeight="700" color={THEME.textPrimary} fontSize="$5">
-                  {new Date(todayAttendance.clock_in_time).toLocaleTimeString(
-                    [],
-                    {
-                      hour: "numeric",
-                      minute: "2-digit",
-                      hour12: true,
-                    },
-                  )}
-                </Text>
-              </XStack>
-
-              {todayAttendance.clock_out_time && (
-                <XStack justifyContent="space-between" alignItems="center">
-                  <XStack alignItems="center" gap="$2">
-                    <LogOut size={20} color={THEME.error} />
-                    <Text
-                      color={THEME.textSecondary}
-                      fontSize="$4"
-                      fontWeight="500"
-                    >
-                      Clock Out
+            <YStack gap="$3">
+              {/* Clock In & Out Times - Side by Side */}
+              <XStack gap="$2">
+                {/* Clock In */}
+                <YStack
+                  flex={1}
+                  backgroundColor="rgba(16, 185, 129, 0.06)"
+                  padding="$3"
+                  borderRadius="$3"
+                  borderWidth={1}
+                  borderColor="rgba(16, 185, 129, 0.2)"
+                >
+                  <XStack alignItems="center" gap="$2" marginBottom="$1">
+                    <LogIn size={16} color={THEME.success} />
+                    <Text color={THEME.textSecondary} fontSize="$2" fontWeight="600">
+                      Clock In
                     </Text>
                   </XStack>
-                  <Text
-                    fontWeight="700"
-                    color={THEME.textPrimary}
-                    fontSize="$5"
-                  >
-                    {new Date(
-                      todayAttendance.clock_out_time,
-                    ).toLocaleTimeString([], {
-                      hour: "numeric",
-                      minute: "2-digit",
-                      hour12: true,
-                    })}
-                  </Text>
-                </XStack>
-              )}
+                  <Text fontWeight="800" color={THEME.textPrimary} fontSize="$6">
+                    {(() => {
+                      // Parse timestamp - if it doesn't have 'Z' or timezone, treat as local
+                      const timeStr = todayAttendance.clock_in_time;
+                      let clockInDate;
 
-              <Card
-                backgroundColor={THEME.primary}
-                padding="$3"
-                borderRadius="$3"
+                      if (timeStr.includes('T') || timeStr.includes('Z')) {
+                        // ISO format - parse normally
+                        clockInDate = new Date(timeStr);
+                      } else {
+                        // PostgreSQL timestamp without timezone - treat as local
+                        clockInDate = new Date(timeStr.replace(' ', 'T'));
+                      }
+
+                      return clockInDate.toLocaleTimeString("en-US", {
+                        hour: "numeric",
+                        minute: "2-digit",
+                        hour12: true,
+                      });
+                    })()}
+                  </Text>
+                </YStack>
+
+                {/* Clock Out */}
+                {todayAttendance.clock_out_time ? (
+                  <YStack
+                    flex={1}
+                    backgroundColor="rgba(239, 68, 68, 0.06)"
+                    padding="$3"
+                    borderRadius="$3"
+                    borderWidth={1}
+                    borderColor="rgba(239, 68, 68, 0.2)"
+                  >
+                    <XStack alignItems="center" gap="$2" marginBottom="$1">
+                      <LogOut size={16} color={THEME.error} />
+                      <Text color={THEME.textSecondary} fontSize="$2" fontWeight="600">
+                        Clock Out
+                      </Text>
+                    </XStack>
+                    <Text fontWeight="800" color={THEME.textPrimary} fontSize="$6">
+                      {(() => {
+                        // Parse timestamp - if it doesn't have 'Z' or timezone, treat as local
+                        const timeStr = todayAttendance.clock_out_time;
+                        let clockOutDate;
+
+                        if (timeStr.includes('T') || timeStr.includes('Z')) {
+                          // ISO format - parse normally
+                          clockOutDate = new Date(timeStr);
+                        } else {
+                          // PostgreSQL timestamp without timezone - treat as local
+                          clockOutDate = new Date(timeStr.replace(' ', 'T'));
+                        }
+
+                        return clockOutDate.toLocaleTimeString("en-US", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                          hour12: true,
+                        });
+                      })()}
+                    </Text>
+                  </YStack>
+                ) : (
+                  <YStack
+                    flex={1}
+                    backgroundColor="rgba(156, 163, 175, 0.06)"
+                    padding="$3"
+                    borderRadius="$3"
+                    borderWidth={1}
+                    borderColor="rgba(156, 163, 175, 0.2)"
+                  >
+                    <XStack alignItems="center" gap="$2" marginBottom="$1">
+                      <LogOut size={16} color={THEME.textSecondary} />
+                      <Text color={THEME.textSecondary} fontSize="$2" fontWeight="600">
+                        Clock Out
+                      </Text>
+                    </XStack>
+                    <Text fontWeight="800" color={THEME.textSecondary} fontSize="$6">
+                      --:--
+                    </Text>
+                  </YStack>
+                )}
+              </XStack>
+
+              {/* Duration Card - Compact */}
+              <LinearGradient
+                colors={[THEME.primary, THEME.primaryDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  padding: 16,
+                  borderRadius: 12,
+                }}
               >
                 <XStack justifyContent="space-between" alignItems="center">
                   <XStack alignItems="center" gap="$2">
-                    <Clock size={20} color="#ffffff" />
-                    <Text color="#ffffff" fontSize="$4" fontWeight="600">
-                      Duration
+                    <YStack
+                      width={36}
+                      height={36}
+                      borderRadius={18}
+                      backgroundColor="rgba(255, 255, 255, 0.2)"
+                      justifyContent="center"
+                      alignItems="center"
+                    >
+                      <Clock size={18} color="#ffffff" />
+                    </YStack>
+                    <Text color="#ffffff" fontSize="$4" fontWeight="700">
+                      Total Duration
                     </Text>
                   </XStack>
-                  <Text fontWeight="800" color="#ffffff" fontSize="$6">
+                  <Text fontWeight="900" color="#ffffff" fontSize="$7">
                     {getWorkDuration()}
                   </Text>
                 </XStack>
-              </Card>
+              </LinearGradient>
 
+              {/* Location - Compact */}
               {location && (
-                <YStack gap="$1" paddingTop="$2">
-                  <XStack alignItems="center" gap="$2">
-                    <MapPin size={18} color={THEME.primary} />
-                    <Text
-                      color={THEME.textSecondary}
-                      fontSize="$3"
-                      fontWeight="500"
-                    >
-                      Location
+                <XStack
+                  backgroundColor="rgba(88, 163, 117, 0.06)"
+                  padding="$3"
+                  borderRadius="$3"
+                  borderWidth={1}
+                  borderColor="rgba(88, 163, 117, 0.2)"
+                  gap="$2"
+                  alignItems="flex-start"
+                >
+                  <MapPin size={16} color={THEME.primary} style={{ marginTop: 2 }} />
+                  <YStack flex={1}>
+                    <Text color={THEME.textSecondary} fontSize="$2" fontWeight="600" marginBottom="$1">
+                      Current Location
                     </Text>
-                  </XStack>
-                  <Text
-                    fontWeight="600"
-                    color={THEME.textPrimary}
-                    fontSize="$3"
-                    paddingLeft="$6"
-                  >
-                    {locationAddress ||
-                      `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`}
-                  </Text>
-                </YStack>
+                    <Text
+                      fontWeight="600"
+                      color={THEME.textPrimary}
+                      fontSize="$3"
+                      numberOfLines={2}
+                    >
+                      {locationAddress ||
+                        `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`}
+                    </Text>
+                  </YStack>
+                </XStack>
               )}
             </YStack>
           </Card>
@@ -1142,14 +1271,14 @@ export default function ShiftHoursScreen() {
               >
                 <YStack gap="$2">
                   <XStack alignItems="center" justifyContent="space-between">
-                    <Text color="#0369a1" fontSize="$3" fontWeight="600">
+                    <Text color="#0369a1" fontSize="$4" fontWeight="700">
                       GPS Tracking: Active
                     </Text>
-                    <Text color="#0369a1" fontSize="$2" fontWeight="600">
+                    <Text color="#0369a1" fontSize="$3" fontWeight="700">
                       {gpsQueueSize} queued
                     </Text>
                   </XStack>
-                  <Text color="#0369a1" fontSize="$1">
+                  <Text color="#0369a1" fontSize="$3" fontWeight="500">
                     {gpsQueueSize > 0
                       ? isOnline
                         ? "🌐 Syncing GPS points automatically..."

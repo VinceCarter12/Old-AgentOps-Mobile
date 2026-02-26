@@ -61,6 +61,17 @@ export default function CollectionHistoryScreen() {
   const fetchCollections = async (userId: string) => {
     setLoading(true);
     try {
+      // Get the user's integer ID from users table
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', (await supabase.auth.getUser()).data.user?.email)
+        .single();
+
+      if (userError || !userData) {
+        throw new Error('User not found in system');
+      }
+
       // Get today's date range
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -69,57 +80,53 @@ export default function CollectionHistoryScreen() {
 
       // Fetch today's collections
       const { data: todayData, error: todayError } = await supabase
-        .from('collection_records')
+        .from('collections')
         .select(`
           id,
-          amount_paid,
+          amount_collected,
           payment_method,
-          collected_at,
-          receipt_photo_url,
-          collection_notes,
+          created_at,
+          receipt_image_url,
+          notes,
           gps_latitude,
           gps_longitude,
-          distance_from_store_meters,
-          receiver_signature_url,
-          receiver_name,
-          transactions (
+          order:orders!order_id (
             total_amount,
-            stores (
+            store_name,
+            survey:surveys!survey_id (
               store_name
             )
           )
         `)
-        .eq('collected_by', userId)
-        .gte('collected_at', today.toISOString())
-        .lt('collected_at', tomorrow.toISOString())
-        .order('collected_at', { ascending: false });
+        .eq('collector_id', userData.id)
+        .gte('created_at', today.toISOString())
+        .lt('created_at', tomorrow.toISOString())
+        .order('created_at', { ascending: false });
 
       if (todayError) throw todayError;
 
       // Fetch all-time collections
       const { data: allTimeData, error: allTimeError } = await supabase
-        .from('collection_records')
+        .from('collections')
         .select(`
           id,
-          amount_paid,
+          amount_collected,
           payment_method,
-          collected_at,
-          receipt_photo_url,
-          collection_notes,
+          created_at,
+          receipt_image_url,
+          notes,
           gps_latitude,
           gps_longitude,
-          distance_from_store_meters,
-          receiver_signature_url,
-          receiver_name,
-          transactions (
+          order:orders!order_id (
             total_amount,
-            stores (
+            store_name,
+            survey:surveys!survey_id (
               store_name
             )
           )
         `)
-        .eq('collected_by', userId)
-        .order('collected_at', { ascending: false })
+        .eq('collector_id', userData.id)
+        .order('created_at', { ascending: false })
         .limit(50);
 
       if (allTimeError) throw allTimeError;
@@ -128,18 +135,18 @@ export default function CollectionHistoryScreen() {
       const transformData = (data: any[]): CollectionRecord[] => {
         return data.map((record: any) => ({
           id: record.id,
-          amount_paid: parseFloat(record.amount_paid.toString()),
+          amount_paid: parseFloat(record.amount_collected.toString()),
           payment_method: record.payment_method,
-          collected_at: record.collected_at,
-          receipt_photo_url: record.receipt_photo_url,
-          store_name: record.transactions?.stores?.store_name || 'Unknown Store',
-          transaction_total: parseFloat(record.transactions?.total_amount?.toString() || '0'),
-          collection_notes: record.collection_notes,
+          collected_at: record.created_at,
+          receipt_photo_url: record.receipt_image_url,
+          store_name: record.order?.survey?.store_name || record.order?.store_name || 'Unknown Store',
+          transaction_total: parseFloat(record.order?.total_amount?.toString() || '0'),
+          collection_notes: record.notes,
           gps_latitude: record.gps_latitude,
           gps_longitude: record.gps_longitude,
-          distance_from_store_meters: record.distance_from_store_meters,
-          receiver_signature_url: record.receiver_signature_url,
-          receiver_name: record.receiver_name,
+          distance_from_store_meters: null, // Not in new schema
+          receiver_signature_url: null, // Not in new schema
+          receiver_name: null, // Not in new schema
         }));
       };
 

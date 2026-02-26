@@ -217,27 +217,38 @@ export default function RecordVisitScreen() {
         photoUrl = urlData.publicUrl;
       }
 
-      // Record visit directly in Supabase
+      // Get user details for visit log
+      const { data: fullUserData, error: fullUserError } = await supabase
+        .from('users')
+        .select('name, role')
+        .eq('id', userId)
+        .single();
+
+      if (fullUserError || !fullUserData) {
+        throw new Error('Could not fetch user details');
+      }
+
+      // Record visit in visit_logs table
       const visitData: any = {
-        assignment_id: parseInt(params.assignmentId as string),
-        sales_agent_id: userId,
-        survey_id: parseInt(params.surveyId as string),
-        visit_latitude: currentLocation?.coords.latitude || 0,
-        visit_longitude: currentLocation?.coords.longitude || 0,
+        store_id: parseInt(params.surveyId as string),
+        user_id: userId,
+        user_name: fullUserData.name,
+        user_role: fullUserData.role,
+        outcome: notes || 'Visit completed',
+        location_verified: withinGeofence,
+        visit_lat: currentLocation?.coords.latitude || null,
+        visit_lng: currentLocation?.coords.longitude || null,
       };
 
       // Add optional fields only if they have values
-      if (photoUrl) visitData.visit_photo_url = photoUrl;
-      if (newContactName) visitData.new_contact_name = newContactName;
-      if (newContactNumber) visitData.new_contact_number = newContactNumber;
-      if (newContactPosition) visitData.new_contact_position = newContactPosition;
+      if (photoUrl) visitData.photo_url = photoUrl;
       if (notes) visitData.notes = notes;
       if (distanceFromStore !== null) visitData.distance_from_store = distanceFromStore;
 
       console.log('Inserting visit data:', visitData);
 
       const { error: insertError } = await supabase
-        .from('store_visits')
+        .from('visit_logs')
         .insert(visitData);
 
       if (insertError) {

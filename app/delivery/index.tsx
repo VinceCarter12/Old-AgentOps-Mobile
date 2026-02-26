@@ -57,17 +57,28 @@ export default function DeliveryDashboard() {
         return;
       }
 
+      // Get the user's integer ID from the users table
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', user.email)
+        .single();
+
+      if (userError || !userData) {
+        throw new Error('User not found in system');
+      }
+
       const { data, error } = await supabase
         .from('delivery_orders')
         .select(`
           *,
-          store:stores!store_id (
+          store:surveys!survey_id (
             store_name,
             address,
             city
           )
         `)
-        .eq('assigned_to', user.id)
+        .eq('assigned_to', userData.id)
         .order('delivery_date', { ascending: true })
         .order('created_at', { ascending: false });
 
