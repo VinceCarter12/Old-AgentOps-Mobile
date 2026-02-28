@@ -734,21 +734,6 @@ export default function ShiftHoursScreen() {
         alignItems="center"
         backgroundColor={THEME.background}
       >
-        <LinearGradient
-          colors={[THEME.primary, THEME.primaryDark]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            width: 100,
-            height: 100,
-            borderRadius: 50,
-            justifyContent: "center",
-            alignItems: "center",
-            marginBottom: 20,
-          }}
-        >
-          <Clock size={48} color="#ffffff" />
-        </LinearGradient>
         <Spinner size="large" color={THEME.primary} />
         <Text
           marginTop="$4"

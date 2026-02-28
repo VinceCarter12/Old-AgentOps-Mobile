@@ -6,6 +6,8 @@ import {
   Keyboard,
   ScrollView,
   TextInput,
+  Image,
+  Animated,
 } from 'react-native';
 import {
   Input,
@@ -45,6 +47,9 @@ export default function LoginScreen() {
   const emailRef = useRef<TextInput | null>(null);
   const passwordRef = useRef<TextInput | null>(null);
 
+  // Animation values for logo glow effect
+  const glowAnim = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
     // Smoothly react to keyboard visibility for layout tweaks
     const showSub = Keyboard.addListener(
@@ -61,6 +66,24 @@ export default function LoginScreen() {
       hideSub.remove();
     };
   }, []);
+
+  useEffect(() => {
+    // Animate logo glow effect - gentle pulsing
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowAnim, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: false,
+        }),
+        Animated.timing(glowAnim, {
+          toValue: 0,
+          duration: 2000,
+          useNativeDriver: false,
+        }),
+      ])
+    ).start();
+  }, [glowAnim]);
 
   useEffect(() => {
     // Check if user is already logged in
@@ -109,7 +132,7 @@ export default function LoginScreen() {
   if (initializing) {
     return (
       <LinearGradient
-        colors={['#0a0f0d', '#1a3a2e', '#16423c', '#0a2f26']}
+        colors={['#000000', '#0a0a0a', '#050505', '#000000']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ flex: 1 }}
@@ -117,10 +140,31 @@ export default function LoginScreen() {
         <StatusBar style="light" />
         <YStack flex={1} justifyContent="center" alignItems="center" gap="$4">
           <YStack alignItems="center" gap="$3">
-            <Text fontSize="$9" fontWeight="800" color="white" letterSpacing={0}>
-              OPC
-            </Text>
-            <Spinner size="large" color="#58a375" />
+            <Animated.View
+              style={{
+                shadowColor: '#FFD700',
+                shadowOffset: { width: 0, height: 0 },
+                shadowOpacity: glowAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.4, 0.8],
+                }),
+                shadowRadius: glowAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [15, 30],
+                }),
+                elevation: 10,
+              }}
+            >
+              <Animated.Image
+                source={require('../assets/images/logo.png')}
+                style={{
+                  width: 180,
+                  height: 180,
+                }}
+                resizeMode="contain"
+              />
+            </Animated.View>
+            <Spinner size="large" color="white" />
             <Text fontSize="$5" fontWeight="600" color="white" marginTop="$2">
               Loading...
             </Text>
@@ -135,7 +179,7 @@ export default function LoginScreen() {
 
   return (
     <LinearGradient
-      colors={['#0a0f0d', '#1a3a2e', '#16423c', '#0a2f26']}
+      colors={['#000000', '#0a0a0a', '#050505', '#000000']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={{ flex: 1 }}
@@ -207,10 +251,31 @@ export default function LoginScreen() {
               >
                 {/* Logo & Header Section */}
                 <YStack alignItems="center" gap="$2" marginBottom="$3">
-                  <YStack alignItems="center" gap="$1">
-                    <Text fontSize="$9" fontWeight="800" color="white" letterSpacing={0}>
-                      OPC
-                    </Text>
+                  <YStack alignItems="center" gap="$3">
+                    <Animated.View
+                      style={{
+                        shadowColor: '#FFD700',
+                        shadowOffset: { width: 0, height: 0 },
+                        shadowOpacity: glowAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0.4, 0.8],
+                        }),
+                        shadowRadius: glowAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [15, 30],
+                        }),
+                        elevation: 10,
+                      }}
+                    >
+                      <Animated.Image
+                        source={require('../assets/images/logo.png')}
+                        style={{
+                          width: 180,
+                          height: 180,
+                        }}
+                        resizeMode="contain"
+                      />
+                    </Animated.View>
                     <Text fontSize="$4" color="rgba(255,255,255,0.75)" textAlign="center" lineHeight={20} fontWeight="500">
                       Sign in to your account
                     </Text>
@@ -327,7 +392,7 @@ export default function LoginScreen() {
                       alignItems="center"
                       borderWidth={1.5}
                       borderColor="rgba(239, 68, 68, 0.4)"
-                      gap="$2.5"
+                      gap="$3"
                     >
                       <XCircle size={18} color="#ef4444" />
                       <Text color="#fca5a5" fontSize="$3" fontWeight="600" flex={1} lineHeight={20}>
@@ -357,16 +422,13 @@ export default function LoginScreen() {
                           <XStack gap="$2.5" alignItems="center">
                             <Spinner color="white" size="small" />
                             <Text color="white" fontWeight="700" fontSize="$4" letterSpacing={0.5}>
-                              Signing In...
+                              Logging in...
                             </Text>
                           </XStack>
                         ) : (
-                          <XStack gap="$2.5" alignItems="center">
-                            <Text color="white" fontWeight="700" fontSize="$4" letterSpacing={0.5}>
-                              Sign In
-                            </Text>
-                            <Sparkles size={18} color="white" />
-                          </XStack>
+                          <Text color="white" fontWeight="700" fontSize="$4" letterSpacing={0.5}>
+                            Login
+                          </Text>
                         )}
                       </Button>
                     </LinearGradient>
@@ -394,15 +456,6 @@ export default function LoginScreen() {
                 )}
               </YStack>
 
-              {/* Footer */}
-              {!keyboardVisible && (
-                <YStack alignItems="center" marginTop="$5" gap="$3">
-                  <YStack height={1} width={100} backgroundColor="rgba(255, 255, 255, 0.1)" />
-                  <Text color="rgba(255,255,255,0.5)" fontSize="$3" letterSpacing={1} fontWeight="600">
-                    FIELD SALES SYSTEM v1.0
-                  </Text>
-                </YStack>
-              )}
             </YStack>
             </TouchableWithoutFeedback>
           </ScrollView>

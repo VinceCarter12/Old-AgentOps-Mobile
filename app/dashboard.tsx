@@ -11,13 +11,13 @@ import {
   Bell,
   User,
   Package,
-  Clock,
+  CalendarClock,
   DollarSign,
-  Store,
+  Building2,
   Receipt,
   Truck,
-  ClipboardList,
-  Activity
+  PenSquare,
+  BarChart3
 } from '@tamagui/lucide-icons';
 import { supabase } from '../lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -54,7 +54,7 @@ const ActionItem = ({
       <YStack alignItems="center" gap="$2">
         <YStack
           backgroundColor={THEME.iconBg}
-          borderRadius="$6"
+          borderRadius={32}
           width={64}
           height={64}
           justifyContent="center"
@@ -328,7 +328,7 @@ export default function SurveyorDashboardScreen() {
             <XStack flexWrap="wrap" marginHorizontal="$-2">
               {/* Shift Hours - All roles */}
               <ActionItem
-                icon={Clock}
+                icon={CalendarClock}
                 label="Shift Hours"
                 onPress={() => navigate('ShiftHours')}
               />
@@ -359,17 +359,17 @@ export default function SurveyorDashboardScreen() {
               {welcomeMsg.role === 'sales' && (
                 <>
                   <ActionItem
-                    icon={Store}
+                    icon={Building2}
                     label="Assigned Stores"
                     onPress={() => navigate('AssignedStores')}
                   />
                   <ActionItem
-                    icon={ClipboardList}
+                    icon={PenSquare}
                     label="Record Activity"
                     onPress={() => navigate('RecordActivity')}
                   />
                   <ActionItem
-                    icon={Activity}
+                    icon={BarChart3}
                     label="View Activities"
                     onPress={() => navigate('ViewActivities')}
                   />
@@ -396,7 +396,7 @@ export default function SurveyorDashboardScreen() {
               {welcomeMsg.role === 'collector' && (
                 <>
                   <ActionItem
-                    icon={Store}
+                    icon={Building2}
                     label="Assigned Stores"
                     onPress={() => navigate('CollectorStores')}
                   />
