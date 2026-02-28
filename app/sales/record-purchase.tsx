@@ -30,6 +30,8 @@ import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { supabase } from "../../lib/supabase";
 import * as Haptics from "expo-haptics";
+import { decode } from "base64-arraybuffer";
+import * as FileSystem from "expo-file-system/legacy";
 
 const THEME = {
   primary: "#58a375",
@@ -176,19 +178,18 @@ export default function RecordPurchaseScreen() {
 
   const uploadImage = async (uri: string): Promise<string> => {
     try {
-      const ext = uri.split(".").pop();
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
-      const filePath = `sales-proofs/${fileName}`;
+      // Read file as base64
+      const base64 = await FileSystem.readAsStringAsync(uri, {
+        encoding: "base64",
+      });
 
-      // Convert URI to blob
-      const response = await fetch(uri);
-      const blob = await response.blob();
+      const fileName = `order_${Date.now()}_${Math.random().toString(36).substring(7)}.jpg`;
 
-      // Upload to Supabase storage
-      const { data, error } = await supabase.storage
-        .from("sales-proofs")
-        .upload(filePath, blob, {
-          contentType: `image/${ext}`,
+      // Upload to Supabase storage using base64 decoded buffer
+      const { error } = await supabase.storage
+        .from("order-proofs")
+        .upload(fileName, decode(base64), {
+          contentType: "image/jpeg",
           upsert: false,
         });
 
@@ -198,11 +199,12 @@ export default function RecordPurchaseScreen() {
       }
 
       // Get public URL
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("sales-proofs").getPublicUrl(filePath);
+      const { data: urlData } = supabase.storage
+        .from("order-proofs")
+        .getPublicUrl(fileName);
 
-      return publicUrl;
+      console.log("✅ Image uploaded successfully:", urlData.publicUrl);
+      return urlData.publicUrl;
     } catch (error) {
       console.error("Error uploading image:", error);
       throw error;
@@ -269,39 +271,73 @@ export default function RecordPurchaseScreen() {
 
       if (!session) {
         Alert.alert("Error", "Not authenticated. Please login again.");
+        setSubmitting(false);
         return;
       }
 
-      // Submit order to API
-      const response = await fetch(
-        `${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000'}/api/orders`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({
-            surveyId,
-            products: products.trim(),
-            totalAmount: parseFloat(totalAmount),
-            paymentTerms,
-            amountPaid: amountPaid ? parseFloat(amountPaid) : 0,
-            deliveryAddress: deliveryAddress.trim(),
-            contactPerson: contactPerson.trim() || null,
-            contactNumber: contactNumber,
-            proofImageUrl,
-            gpsLatitude: location!.latitude,
-            gpsLongitude: location!.longitude,
-          }),
-        }
-      );
+      // Get user ID from users table
+      const { data: userData, error: userError } = await supabase
+        .from("users")
+        .select("id, name")
+        .eq("email", session.user.email)
+        .single();
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to create order");
+      if (userError || !userData) {
+        throw new Error("Could not find user in database");
       }
+
+      // Get survey/store details
+      const { data: surveyData, error: surveyError } = await supabase
+        .from("surveys")
+        .select("store_name, contact_number, address")
+        .eq("id", surveyId)
+        .single();
+
+      if (surveyError || !surveyData) {
+        throw new Error("Could not find store details");
+      }
+
+      // Calculate balance
+      const total = parseFloat(totalAmount);
+      const paid = amountPaid ? parseFloat(amountPaid) : 0;
+      const orderBalance = total - paid;
+
+      // Generate order number
+      const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+      const now = new Date();
+      const timestamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}.${String(now.getMilliseconds()).padStart(3, '0')}`;
+
+      // Insert order directly into Supabase
+      const { data: orderData, error: orderError } = await supabase
+        .from("orders")
+        .insert({
+          order_number: orderNumber,
+          survey_id: parseInt(surveyId as string),
+          sales_agent_id: userData.id,
+          store_name: surveyData.store_name,
+          products: products.trim(),
+          total_amount: total,
+          payment_terms: paymentTerms,
+          amount_paid: paid,
+          balance: orderBalance,
+          delivery_address: deliveryAddress.trim(),
+          contact_person: contactPerson.trim() || null,
+          contact_number: contactNumber || surveyData.contact_number,
+          proof_image_url: proofImageUrl,
+          gps_latitude: location!.latitude,
+          gps_longitude: location!.longitude,
+          status: "PENDING",
+          updated_at: timestamp,
+        })
+        .select()
+        .single();
+
+      if (orderError) {
+        console.error("Order insert error:", orderError);
+        throw new Error(orderError.message || "Failed to create order");
+      }
+
+      console.log("✅ Order created successfully:", orderData);
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(

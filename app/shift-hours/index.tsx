@@ -953,25 +953,22 @@ export default function ShiftHoursScreen() {
             borderColor="$gray4"
           >
             <YStack alignItems="center" gap="$3">
-              <>
-                <Clock size={56} color={THEME.primary} strokeWidth={2.5} />
-                <Text
-                  fontSize="$6"
-                  fontWeight="800"
-                  color={THEME.textPrimary}
-                  textAlign="center"
-                >
-                  Ready to Start
-                </Text>
-                <Text
-                  fontSize="$4"
-                  color={THEME.textSecondary}
-                  textAlign="center"
-                >
-                  Clock in when you&apos;re ready
-                </Text>
-              </>
-              )}
+              <Clock size={56} color={THEME.primary} strokeWidth={2.5} />
+              <Text
+                fontSize="$6"
+                fontWeight="800"
+                color={THEME.textPrimary}
+                textAlign="center"
+              >
+                Ready to Start
+              </Text>
+              <Text
+                fontSize="$4"
+                color={THEME.textSecondary}
+                textAlign="center"
+              >
+                Clock in when you&apos;re ready
+              </Text>
             </YStack>
           </Card>
         )}

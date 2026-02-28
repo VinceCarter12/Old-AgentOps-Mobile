@@ -300,12 +300,6 @@ export default function SurveyorDashboardScreen() {
               <Text color={THEME.bannerText} fontSize="$3" style={{ opacity: 0.9 }}>
                 {welcomeMsg.subtitle}
               </Text>
-              {/* Debug: Show current role */}
-              {__DEV__ && (
-                <Text color={THEME.bannerText} fontSize="$2" style={{ opacity: 0.7 }}>
-                  Role: {userProfile?.role || 'none'}
-                </Text>
-              )}
             </YStack>
             {/* Illustration Placeholder */}
             <Image

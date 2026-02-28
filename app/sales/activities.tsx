@@ -239,31 +239,18 @@ export default function ActivitiesScreen() {
               </Text>
             </Card>
           ) : (
-            <YStack gap="$3">
+            <YStack gap="$2">
               {activities.map((activity) => (
                 <Card
                   key={activity.id}
                   backgroundColor={THEME.cardBg}
-                  padding="$4"
-                  borderRadius="$4"
-                  borderLeftWidth={4}
+                  padding="$3"
+                  borderRadius="$3"
+                  borderLeftWidth={3}
                   borderLeftColor={THEME.primary}
                 >
-                  <YStack gap="$3">
-                    {/* Activity Type & Date */}
-                    <YStack gap="$1">
-                      <Text fontSize="$5" fontWeight="700" color={THEME.textPrimary}>
-                        {ACTIVITY_LABELS[activity.activity_type] || activity.activity_type}
-                      </Text>
-                      <XStack alignItems="center" gap="$1">
-                        <Calendar size={12} color={THEME.textTertiary} />
-                        <Text fontSize="$2" color={THEME.textTertiary}>
-                          {formatDate(activity.activity_date)}
-                        </Text>
-                      </XStack>
-                    </YStack>
-
-                    {/* Proof Image Thumbnail */}
+                  <XStack gap="$3" alignItems="flex-start">
+                    {/* Compact Proof Image Thumbnail */}
                     <TouchableOpacity onPress={() => handleImagePress(activity.proof_image_url)}>
                       <YStack position="relative">
                         <Image
@@ -272,47 +259,51 @@ export default function ActivitiesScreen() {
                           resizeMode="cover"
                         />
                         <YStack style={styles.zoomOverlay}>
-                          <ZoomIn size={20} color="white" />
+                          <ZoomIn size={14} color="white" />
                         </YStack>
                       </YStack>
                     </TouchableOpacity>
 
-                    {/* Client Info */}
-                    {activity.client_name && (
-                      <YStack backgroundColor="$gray2" padding="$2" borderRadius="$2">
-                        <Text fontSize="$2" color={THEME.textSecondary}>
-                          Client: <Text fontWeight="600" color={THEME.textPrimary}>{activity.client_name}</Text>
-                        </Text>
-                        {activity.client_contact && (
-                          <Text fontSize="$2" color={THEME.textSecondary}>
-                            Contact: <Text fontWeight="600" color={THEME.textPrimary}>{activity.client_contact}</Text>
-                          </Text>
-                        )}
-                      </YStack>
-                    )}
+                    {/* Activity Details */}
+                    <YStack flex={1} gap="$2">
+                      {/* Activity Type */}
+                      <Text fontSize="$5" fontWeight="700" color={THEME.textPrimary} numberOfLines={2}>
+                        {ACTIVITY_LABELS[activity.activity_type] || activity.activity_type}
+                      </Text>
 
-                    {/* Notes */}
-                    {activity.notes && (
-                      <YStack>
-                        <Text fontSize="$2" color={THEME.textSecondary} marginBottom="$1">
-                          Notes:
-                        </Text>
-                        <Text fontSize="$3" color={THEME.textPrimary} lineHeight={20}>
-                          {activity.notes}
-                        </Text>
-                      </YStack>
-                    )}
-
-                    {/* Location */}
-                    {activity.gps_latitude && activity.gps_longitude && (
-                      <XStack alignItems="center" gap="$2" paddingTop="$2" borderTopWidth={1} borderTopColor="$gray4">
-                        <MapPin size={14} color={THEME.textTertiary} />
-                        <Text fontSize="$2" color={THEME.textTertiary}>
-                          {activity.gps_latitude.toFixed(6)}, {activity.gps_longitude.toFixed(6)}
+                      {/* Date */}
+                      <XStack alignItems="center" gap="$1">
+                        <Calendar size={14} color={THEME.textTertiary} />
+                        <Text fontSize="$3" color={THEME.textTertiary}>
+                          {formatDate(activity.activity_date)}
                         </Text>
                       </XStack>
-                    )}
-                  </YStack>
+
+                      {/* Client Info - Compact */}
+                      {activity.client_name && (
+                        <Text fontSize="$3" color={THEME.textSecondary} numberOfLines={1}>
+                          Client: <Text fontWeight="600" color={THEME.textPrimary}>{activity.client_name}</Text>
+                        </Text>
+                      )}
+
+                      {/* Notes - Show only first line */}
+                      {activity.notes && (
+                        <Text fontSize="$3" color={THEME.textSecondary} numberOfLines={2} lineHeight={18}>
+                          {activity.notes}
+                        </Text>
+                      )}
+
+                      {/* Location - Compact */}
+                      {activity.gps_latitude && activity.gps_longitude && (
+                        <XStack alignItems="center" gap="$1">
+                          <MapPin size={13} color={THEME.textTertiary} />
+                          <Text fontSize="$2" color={THEME.textTertiary} numberOfLines={1}>
+                            {activity.gps_latitude.toFixed(4)}, {activity.gps_longitude.toFixed(4)}
+                          </Text>
+                        </XStack>
+                      )}
+                    </YStack>
+                  </XStack>
                 </Card>
               ))}
             </YStack>
@@ -369,18 +360,18 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   thumbnail: {
-    width: '100%',
-    height: 150,
+    width: 80,
+    height: 80,
     borderRadius: 8,
   },
   zoomOverlay: {
     position: 'absolute',
-    bottom: 8,
-    right: 8,
+    bottom: 4,
+    right: 4,
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    borderRadius: 20,
-    width: 36,
-    height: 36,
+    borderRadius: 12,
+    width: 24,
+    height: 24,
     justifyContent: 'center',
     alignItems: 'center',
   },

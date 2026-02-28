@@ -7,7 +7,7 @@ import {
   MapPin,
 } from "@tamagui/lucide-icons";
 import { decode } from "base64-arraybuffer";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
@@ -314,6 +314,17 @@ export default function RecordActivityScreen() {
       // Upload proof image
       const proofImageUrl = await uploadImage(proofImage);
 
+      // Get current timestamp in local format
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      const milliseconds = String(now.getMilliseconds()).padStart(3, '0');
+      const timestamp = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}.${milliseconds}`;
+
       // Create activity record
       const { error } = await supabase.from("sales_activities").insert({
         sales_agent_id: userData.id,
@@ -325,6 +336,7 @@ export default function RecordActivityScreen() {
         gps_longitude: currentLocation?.coords.longitude || null,
         client_name: clientName || null,
         client_contact: clientContact || null,
+        updated_at: timestamp,
       });
 
       if (error) throw error;
