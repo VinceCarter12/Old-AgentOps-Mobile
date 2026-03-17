@@ -8,19 +8,21 @@ const SYNC_STATUS_KEY = '@sync_status';
 
 export interface OfflineCollection {
   id: string; // Temporary local ID
-  transaction_id: string;
+  transaction_id?: string; // Optional - for old transaction-based system
+  store_name?: string; // Optional - for new daily collection system
   collected_by: string;
-  amount_paid: number;
+  amount_paid?: number; // Optional - for old system
+  amount_collected?: number; // Optional - for new daily collection system
   payment_method: string;
   receipt_photo_uri: string; // Local file URI
-  receiver_signature_data: string | null;
-  receiver_name: string | null;
+  receiver_signature_data?: string | null; // Optional - for old system
+  receiver_name?: string | null; // Optional - for old system
   collection_notes: string | null;
   gps_latitude: number | null;
   gps_longitude: number | null;
-  distance_from_store_meters: number | null;
+  distance_from_store_meters?: number | null; // Optional - for old system
   collected_at: string;
-  captured_at: string;
+  captured_at?: string; // Optional - for old system
   is_offline_entry: boolean;
   sync_status: 'pending' | 'syncing' | 'synced' | 'failed';
   sync_error?: string;

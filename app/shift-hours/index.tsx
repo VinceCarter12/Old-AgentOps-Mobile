@@ -746,11 +746,38 @@ export default function ShiftHoursScreen() {
       const durationMs = clockOutTime.getTime() - clockInTime.getTime();
       const durationMinutes = Math.floor(durationMs / (1000 * 60));
 
+      // Calculate total distance from GPS points
+      let totalDistance = 0;
+      try {
+        if (currentSession?.id) {
+          const { data: gpsPoints } = await supabase
+            .from("gps_tracking_session_points")
+            .select("latitude, longitude")
+            .eq("session_id", currentSession.id)
+            .order("timestamp", { ascending: true });
+
+          if (gpsPoints && gpsPoints.length > 1) {
+            for (let i = 1; i < gpsPoints.length; i++) {
+              const dist = calculateDistance(
+                gpsPoints[i - 1].latitude,
+                gpsPoints[i - 1].longitude,
+                gpsPoints[i].latitude,
+                gpsPoints[i].longitude,
+              );
+              totalDistance += dist;
+            }
+          }
+        }
+      } catch (distError) {
+        console.error("Error calculating distance:", distError);
+      }
+
       const updateData = {
         clock_out_time: now,
         clock_out_lat: location?.lat,
         clock_out_long: location?.lng,
         duration_minutes: durationMinutes,
+        total_distance: totalDistance > 0 ? totalDistance : null,
       };
 
       if (currentSession?.id) {

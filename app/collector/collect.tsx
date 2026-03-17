@@ -44,26 +44,17 @@ export default function CollectPaymentScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
-  const [selectedStoreId, setSelectedStoreId] = useState<string>(params.storeId as string || '');
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [selectedTransactionId, setSelectedTransactionId] = useState<string>('');
-  const [amountPaid, setAmountPaid] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('');
+  const [storeName, setStoreName] = useState<string>(params.storeName as string || '');
+  const [amountCollected, setAmountCollected] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash');
   const [receiptPhoto, setReceiptPhoto] = useState<string | null>(null);
   const [receiptPhotos, setReceiptPhotos] = useState<string[]>([]);
   const [collectionNotes, setCollectionNotes] = useState('');
-  const [receiverName, setReceiverName] = useState('');
-  const [signatureData, setSignatureData] = useState<string | null>(null);
-  const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [selectedStoreLocation, setSelectedStoreLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [distanceFromStore, setDistanceFromStore] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [collectorId, setCollectorId] = useState<string | null>(null);
-  const [locationPermissionGranted, setLocationPermissionGranted] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
-  const signatureRef = useRef<any>(null);
 
   useEffect(() => {
     fetchInitialData();
@@ -76,41 +67,6 @@ export default function CollectPaymentScreen() {
     return () => unsubscribe();
   }, []);
 
-  useEffect(() => {
-    // Auto-select store from route params
-    if (params.storeId && !selectedStoreId) {
-      setSelectedStoreId(params.storeId as string);
-    }
-  }, [params.storeId]);
-
-  useEffect(() => {
-    if (selectedStoreId) {
-      fetchTransactions(selectedStoreId);
-      fetchStoreLocation(selectedStoreId);
-    }
-  }, [selectedStoreId]);
-
-  const requestLocationPermission = async () => {
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Location Permission Required',
-          'GPS tracking is required to verify collection location. Please enable location permissions.',
-          [{ text: 'OK' }]
-        );
-        setLocationPermissionGranted(false);
-        return false;
-      }
-      setLocationPermissionGranted(true);
-      await getCurrentLocation();
-      return true;
-    } catch (error) {
-      console.error('Error requesting location permission:', error);
-      return false;
-    }
-  };
-
   const getCurrentLocation = async () => {
     try {
       const location = await Location.getCurrentPositionAsync({
@@ -120,35 +76,9 @@ export default function CollectPaymentScreen() {
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
       });
-
-      // Calculate distance if store is selected
-      if (selectedStoreLocation) {
-        const distance = calculateDistance(
-          location.coords.latitude,
-          location.coords.longitude,
-          selectedStoreLocation.latitude,
-          selectedStoreLocation.longitude
-        );
-        setDistanceFromStore(distance);
-      }
     } catch (error) {
       console.error('Error getting location:', error);
-      Alert.alert('GPS Error', 'Unable to get current location. Please ensure GPS is enabled.');
     }
-  };
-
-  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-    const R = 6371000; // Earth's radius in meters
-    const dLat = (lat2 - lat1) * (Math.PI / 180);
-    const dLon = (lon2 - lon1) * (Math.PI / 180);
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * (Math.PI / 180)) *
-        Math.cos(lat2 * (Math.PI / 180)) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c; // Distance in meters
   };
 
   const fetchInitialData = async () => {
@@ -158,88 +88,17 @@ export default function CollectPaymentScreen() {
       setCollectorId(user.id);
     }
 
-    // Request location permission
-    await requestLocationPermission();
+    // Get GPS location (optional)
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        await getCurrentLocation();
+      }
+    } catch (error) {
+      console.log('Location permission not granted');
+    }
 
     setLoading(false);
-  };
-
-  const fetchStoreLocation = async (storeId: string) => {
-    try {
-      const { data: storeData } = await supabase
-        .from('stores')
-        .select('gps_latitude, gps_longitude')
-        .eq('id', storeId)
-        .single();
-
-      if (storeData && storeData.gps_latitude && storeData.gps_longitude) {
-        setSelectedStoreLocation({
-          latitude: storeData.gps_latitude,
-          longitude: storeData.gps_longitude,
-        });
-
-        // Calculate distance if current location is available
-        if (currentLocation) {
-          const distance = calculateDistance(
-            currentLocation.latitude,
-            currentLocation.longitude,
-            storeData.gps_latitude,
-            storeData.gps_longitude
-          );
-          setDistanceFromStore(distance);
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching store location:', error);
-    }
-  };
-
-  const fetchTransactions = async (storeId: string) => {
-    try {
-      // Get all transactions for this store
-      const { data: transactionsData } = await supabase
-        .from('transactions')
-        .select('*')
-        .eq('store_id', storeId)
-        .order('created_at', { ascending: false });
-
-      if (!transactionsData) {
-        setTransactions([]);
-        return;
-      }
-
-      // Calculate balance for each transaction
-      const transactionsWithBalance = await Promise.all(
-        transactionsData.map(async (transaction) => {
-          const { data: collections } = await supabase
-            .from('collection_records')
-            .select('amount_paid')
-            .eq('transaction_id', transaction.id);
-
-          const totalPaid = collections?.reduce((sum, c) => sum + parseFloat(c.amount_paid.toString()), 0) || 0;
-          const balance = parseFloat(transaction.total_amount.toString()) - totalPaid;
-
-          return {
-            id: transaction.id,
-            total_amount: parseFloat(transaction.total_amount.toString()),
-            amount_paid: totalPaid,
-            balance: balance,
-            created_at: transaction.created_at,
-          };
-        })
-      );
-
-      // Only show transactions with outstanding balance
-      const outstandingTransactions = transactionsWithBalance.filter(t => t.balance > 0);
-      setTransactions(outstandingTransactions);
-
-      // Auto-select first transaction if only one
-      if (outstandingTransactions.length === 1) {
-        setSelectedTransactionId(outstandingTransactions[0].id);
-      }
-    } catch (error) {
-      console.error('Error fetching transactions:', error);
-    }
   };
 
   const requestCameraPermission = async () => {
@@ -361,20 +220,14 @@ export default function CollectPaymentScreen() {
   };
 
   const validateForm = (): boolean => {
-    if (!selectedTransactionId) {
-      Alert.alert('Validation Error', 'Please select a transaction');
+    if (!storeName || storeName.trim().length === 0) {
+      Alert.alert('Validation Error', 'Please enter store name');
       return false;
     }
 
-    const amount = parseFloat(amountPaid);
-    if (!amountPaid || isNaN(amount) || amount <= 0) {
+    const amount = parseFloat(amountCollected);
+    if (!amountCollected || isNaN(amount) || amount <= 0) {
       Alert.alert('Validation Error', 'Please enter a valid amount greater than 0');
-      return false;
-    }
-
-    const selectedTransaction = transactions.find(t => t.id === selectedTransactionId);
-    if (selectedTransaction && amount > selectedTransaction.balance) {
-      Alert.alert('Validation Error', `Amount cannot exceed outstanding balance of ₱${selectedTransaction.balance.toFixed(2)}`);
       return false;
     }
 
@@ -383,39 +236,15 @@ export default function CollectPaymentScreen() {
       return false;
     }
 
-    // Make receipt photo mandatory
+    // Receipt photo is optional but recommended
     if (receiptPhotos.length === 0) {
-      Alert.alert('Validation Error', 'At least one receipt photo is required. Please take a photo of the receipt.');
-      return false;
-    }
-
-    // Validate GPS location
-    if (!currentLocation) {
-      Alert.alert('GPS Required', 'Unable to get your location. Please ensure GPS is enabled and try again.');
-      return false;
-    }
-
-    // Require signature and receiver name for amounts >= 5000 pesos
-    if (amount >= 5000) {
-      if (!receiverName || receiverName.trim().length === 0) {
-        Alert.alert('Validation Error', 'Receiver name is required for collections of ₱5,000 or more.');
-        return false;
-      }
-      if (!signatureData) {
-        Alert.alert('Validation Error', 'Digital signature is required for collections of ₱5,000 or more.');
-        return false;
-      }
-    }
-
-    // Warn if distance is too far (over 500 meters)
-    if (distanceFromStore && distanceFromStore > 500) {
       return new Promise<boolean>((resolve) => {
         Alert.alert(
-          'Location Warning',
-          `You are ${Math.round(distanceFromStore)}m away from the store. Are you sure you want to proceed?`,
+          'No Receipt Photo',
+          'Are you sure you want to continue without a receipt photo?',
           [
             { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Proceed Anyway', onPress: () => resolve(true) },
+            { text: 'Continue', onPress: () => resolve(true) },
           ]
         );
       }) as any;
@@ -453,30 +282,24 @@ export default function CollectPaymentScreen() {
     try {
       // Save collection offline using local file URIs
       const offlineId = await offlineStorage.saveOfflineCollection({
-        transaction_id: selectedTransactionId,
+        store_name: storeName,
         collected_by: collectorId!,
-        amount_paid: parseFloat(amountPaid),
+        amount_collected: parseFloat(amountCollected),
         payment_method: paymentMethod,
         receipt_photo_uri: receiptPhotos[0] || '', // Local file URI
-        receiver_signature_data: signatureData,
-        receiver_name: receiverName || null,
         collection_notes: collectionNotes || null,
         gps_latitude: currentLocation?.latitude || null,
         gps_longitude: currentLocation?.longitude || null,
-        distance_from_store_meters: distanceFromStore || null,
         collected_at: new Date().toISOString(),
-        captured_at: new Date().toISOString(),
       });
 
-      const distanceText = distanceFromStore ? ` (${Math.round(distanceFromStore)}m from store)` : '';
       Alert.alert(
         'Saved Offline',
-        `Payment of ₱${parseFloat(amountPaid).toFixed(2)} saved offline!${distanceText}\n\nIt will be synced automatically when you're back online.`,
+        `Collection of ₱${parseFloat(amountCollected).toFixed(2)} from ${storeName} saved offline!\n\nIt will be synced automatically when you're back online.`,
         [
           {
             text: 'OK',
             onPress: () => {
-              // Reset form
               resetForm();
               router.back();
             },
@@ -491,53 +314,32 @@ export default function CollectPaymentScreen() {
 
   const saveOnline = async () => {
     try {
-      // Upload all receipt photos
-      const uploadedPhotoUrls: string[] = [];
-      for (const photoUri of receiptPhotos) {
-        const url = await uploadReceiptPhoto(photoUri);
-        if (url) {
-          uploadedPhotoUrls.push(url);
-        }
+      // Upload receipt photos if any
+      let receiptPhotoUrl: string | null = null;
+      if (receiptPhotos.length > 0) {
+        receiptPhotoUrl = await uploadReceiptPhoto(receiptPhotos[0]);
       }
 
-      if (uploadedPhotoUrls.length === 0) {
-        Alert.alert('Upload Error', 'Failed to upload receipt photos. Please try again.');
-        setSubmitting(false);
-        return;
-      }
-
-      // Upload signature if provided
-      let signatureUrl: string | null = null;
-      if (signatureData) {
-        signatureUrl = await uploadSignature(signatureData);
-      }
-
-      // Create collection record with all new fields
+      // Create simple collection record
       const { error: insertError } = await supabase
-        .from('collection_records')
+        .from('collector_daily_collections')
         .insert({
-          transaction_id: selectedTransactionId,
-          collected_by: collectorId!,
-          amount_paid: parseFloat(amountPaid),
+          collector_id: collectorId!,
+          store_name: storeName,
+          amount_collected: parseFloat(amountCollected),
           payment_method: paymentMethod,
-          receipt_photo_url: uploadedPhotoUrls[0], // Primary photo
-          receiver_signature_url: signatureUrl,
-          receiver_name: receiverName || null,
+          receipt_photo_url: receiptPhotoUrl,
           collection_notes: collectionNotes || null,
           gps_latitude: currentLocation?.latitude || null,
           gps_longitude: currentLocation?.longitude || null,
-          distance_from_store_meters: distanceFromStore || null,
           collected_at: new Date().toISOString(),
-          captured_at: new Date().toISOString(),
         });
 
       if (insertError) throw insertError;
 
-      const distanceText = distanceFromStore ? ` (${Math.round(distanceFromStore)}m from store)` : '';
-      const signatureText = signatureUrl ? ' with signature' : '';
       Alert.alert(
         'Success',
-        `Payment of ₱${parseFloat(amountPaid).toFixed(2)} recorded successfully!${distanceText}${signatureText}`,
+        `Collection of ₱${parseFloat(amountCollected).toFixed(2)} from ${storeName} recorded successfully!`,
         [
           {
             text: 'OK',
@@ -555,17 +357,12 @@ export default function CollectPaymentScreen() {
   };
 
   const resetForm = () => {
-    setSelectedStoreId('');
-    setSelectedTransactionId('');
-    setAmountPaid('');
-    setPaymentMethod('');
+    setStoreName('');
+    setAmountCollected('');
+    setPaymentMethod('cash');
     setReceiptPhoto(null);
     setReceiptPhotos([]);
     setCollectionNotes('');
-    setReceiverName('');
-    setSignatureData(null);
-    setSelectedStoreLocation(null);
-    setDistanceFromStore(null);
   };
 
   const formatCurrency = (amount: number) => {

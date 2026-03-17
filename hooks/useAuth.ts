@@ -116,6 +116,10 @@ export const useAuth = () => {
       // Clear all offline data before signing out
       console.log('Clearing all offline data on logout...');
 
+      // IMPORTANT: Sign out from Supabase FIRST to clear auth tokens
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+
       // Clear offline sync service data (SQLite)
       await offlineSyncService.clearAllData();
 
@@ -131,19 +135,24 @@ export const useAuth = () => {
         'cached_map_stores',
         'cached_map_surveys',
         'cached_announcements',
+        'cached_assigned_stores',
         'read_announcements',
         'announcements_last_read',
         'tracking_user_id',
         'tracking_attendance_id',
         'tracking_active',
-        'supabase_session'
+        'supabase_session',
+        '@update_banner_dismissed',
       ]);
 
-      console.log('All offline data cleared');
+      // Clear ALL Supabase auth tokens (in case there are project-specific keys)
+      const allKeys = await AsyncStorage.getAllKeys();
+      const supabaseKeys = allKeys.filter(key => key.startsWith('sb-') || key.includes('supabase'));
+      if (supabaseKeys.length > 0) {
+        await AsyncStorage.multiRemove(supabaseKeys);
+      }
 
-      // Sign out from Supabase
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
+      console.log('All offline data and auth tokens cleared');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to sign out');
       throw err;

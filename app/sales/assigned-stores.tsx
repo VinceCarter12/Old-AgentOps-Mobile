@@ -1,29 +1,28 @@
-import { useState, useEffect } from "react";
-import {
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  RefreshControl,
-  ActivityIndicator,
-} from "react-native";
-import { YStack, XStack, Text, Spinner } from "tamagui";
-import { useRouter, Stack } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   ArrowLeft,
-  Store,
-  Phone,
-  MapPin,
   Calendar,
-  ChevronRight,
-  ShoppingCart,
   CheckCircle2,
+  ChevronRight,
+  MapPin,
+  Phone,
+  ShoppingCart,
+  Store,
 } from "@tamagui/lucide-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { supabase } from "../../lib/supabase";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useNetworkStatus } from "../../hooks/useNetworkStatus";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
+import { Stack, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Spinner, Text, XStack, YStack } from "tamagui";
+import { useNetworkStatus } from "../../hooks/useNetworkStatus";
+import { supabase } from "../../lib/supabase";
 
 const THEME = {
   primary: "#58a375",
@@ -63,19 +62,22 @@ export default function AssignedStoresScreen() {
 
   useEffect(() => {
     fetchAssignedStores();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnline]);
 
   const fetchAssignedStores = async () => {
     if (!isOnline) {
       try {
-        const cachedStores = await AsyncStorage.getItem("cached_assigned_stores");
+        const cachedStores = await AsyncStorage.getItem(
+          "cached_assigned_stores",
+        );
         if (cachedStores) {
           const parsedStores = JSON.parse(cachedStores);
           setAssignedStores(parsedStores);
         } else {
           setAssignedStores([]);
         }
-      } catch (cacheError) {
+      } catch {
         setAssignedStores([]);
       }
       setLoading(false);
@@ -84,7 +86,9 @@ export default function AssignedStoresScreen() {
     }
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) {
         setLoading(false);
         setRefreshing(false);
@@ -106,7 +110,8 @@ export default function AssignedStoresScreen() {
 
       const { data, error } = await supabase
         .from("surveys")
-        .select(`
+        .select(
+          `
           id,
           store_name,
           contact_number,
@@ -115,7 +120,8 @@ export default function AssignedStoresScreen() {
           gps_longitude,
           assigned_at,
           assigned_to_name
-        `)
+        `,
+        )
         .eq("assigned_to_id", userData.id)
         .order("assigned_at", { ascending: false });
 
@@ -126,14 +132,14 @@ export default function AssignedStoresScreen() {
       today.setHours(0, 0, 0, 0);
 
       // Fetch today's visit logs for this user
-      const { data: visitLogs, error: visitError } = await supabase
+      const { data: visitLogs } = await supabase
         .from("visit_logs")
         .select("store_id")
         .eq("user_id", userData.id)
         .gte("timestamp", today.toISOString());
 
       const visitedStoreIds = new Set(
-        visitLogs?.map((v: any) => v.store_id.toString()) || []
+        visitLogs?.map((v: any) => v.store_id.toString()) || [],
       );
 
       const transformedStores =
@@ -155,7 +161,7 @@ export default function AssignedStoresScreen() {
       try {
         await AsyncStorage.setItem(
           "cached_assigned_stores",
-          JSON.stringify(transformedStores)
+          JSON.stringify(transformedStores),
         );
       } catch (cacheError) {
         // Silent
@@ -163,14 +169,16 @@ export default function AssignedStoresScreen() {
     } catch (error: any) {
       console.error("Error fetching assigned stores:", error);
       try {
-        const cachedStores = await AsyncStorage.getItem("cached_assigned_stores");
+        const cachedStores = await AsyncStorage.getItem(
+          "cached_assigned_stores",
+        );
         if (cachedStores) {
           const parsedStores = JSON.parse(cachedStores);
           setAssignedStores(parsedStores);
         } else {
           setAssignedStores([]);
         }
-      } catch (cacheError) {
+      } catch {
         setAssignedStores([]);
       }
     } finally {
@@ -195,13 +203,6 @@ export default function AssignedStoresScreen() {
       day: "numeric",
       year: "numeric",
     });
-  };
-
-  const isVisitedToday = (storeId: string) => {
-    // Check if there's a visit log for this store today
-    // This would need to be fetched from visit_logs table
-    // For now, returning false - will be implemented with actual data
-    return false;
   };
 
   const handleStorePress = (store: AssignedStore) => {
@@ -238,7 +239,12 @@ export default function AssignedStoresScreen() {
         backgroundColor={THEME.background}
       >
         <Spinner size="large" color={THEME.primary} />
-        <Text marginTop="$4" color={THEME.text.secondary} fontSize="$5" fontWeight="600">
+        <Text
+          marginTop="$4"
+          color={THEME.text.secondary}
+          fontSize="$5"
+          fontWeight="600"
+        >
           Loading Assigned Stores...
         </Text>
       </YStack>
@@ -251,13 +257,20 @@ export default function AssignedStoresScreen() {
       <YStack flex={1} backgroundColor={THEME.background}>
         {/* Header with Gradient */}
         <LinearGradient
-          colors={[THEME.gradientStart, THEME.gradientMiddle, THEME.gradientEnd]}
+          colors={[
+            THEME.gradientStart,
+            THEME.gradientMiddle,
+            THEME.gradientEnd,
+          ]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.header, { paddingTop: insets.top + 16 }]}
         >
           <XStack alignItems="center" gap="$3" marginBottom="$3">
-            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={styles.backButton}
+            >
               <ArrowLeft size={24} color="#FFFFFF" />
             </TouchableOpacity>
             <YStack flex={1}>
@@ -265,7 +278,8 @@ export default function AssignedStoresScreen() {
                 Assigned Stores
               </Text>
               <Text color="rgba(255,255,255,0.9)" fontSize="$3">
-                {assignedStores.length} store{assignedStores.length !== 1 ? "s" : ""} assigned
+                {assignedStores.length} store
+                {assignedStores.length !== 1 ? "s" : ""} assigned
               </Text>
             </YStack>
           </XStack>
@@ -320,7 +334,8 @@ export default function AssignedStoresScreen() {
                 textAlign="center"
                 maxWidth={280}
               >
-                You don't have any assigned stores yet. Check back later or contact your admin.
+                You don&#39;t have any assigned stores yet. Check back later or
+                contact your admin.
               </Text>
             </YStack>
           ) : (
@@ -333,7 +348,11 @@ export default function AssignedStoresScreen() {
                 >
                   <YStack style={styles.card}>
                     {/* Header Row */}
-                    <XStack justifyContent="space-between" alignItems="flex-start" marginBottom="$2">
+                    <XStack
+                      justifyContent="space-between"
+                      alignItems="flex-start"
+                      marginBottom="$2"
+                    >
                       <XStack alignItems="center" gap="$2" flex={1}>
                         <YStack
                           width={36}
@@ -359,7 +378,11 @@ export default function AssignedStoresScreen() {
                           {store.visited_today && (
                             <XStack alignItems="center" gap="$2" marginTop="$2">
                               <CheckCircle2 size={14} color="#10B981" />
-                              <Text fontSize="$3" fontWeight="700" color="#10B981">
+                              <Text
+                                fontSize="$3"
+                                fontWeight="700"
+                                color="#10B981"
+                              >
                                 Visited Today
                               </Text>
                             </XStack>
@@ -373,7 +396,11 @@ export default function AssignedStoresScreen() {
                     <YStack gap="$2" marginBottom="$3">
                       {store.address && (
                         <XStack alignItems="flex-start" gap="$2">
-                          <MapPin size={16} color={THEME.text.secondary} style={{ marginTop: 2 }} />
+                          <MapPin
+                            size={16}
+                            color={THEME.text.secondary}
+                            style={{ marginTop: 2 }}
+                          />
                           <Text
                             fontSize="$3"
                             color={THEME.text.secondary}

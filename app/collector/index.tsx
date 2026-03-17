@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { ScrollView, TouchableOpacity, RefreshControl, Alert } from 'react-native';
+import { ScrollView, TouchableOpacity, RefreshControl, Alert, View, StyleSheet } from 'react-native';
 import { YStack, XStack, Text, Spinner } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, Store, DollarSign, MapPin, Calendar, AlertCircle, Receipt } from '@tamagui/lucide-icons';
+import { ArrowLeft, Store, DollarSign, MapPin, Calendar, AlertCircle, Receipt, Plus } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack } from 'expo-router';
 import { supabase } from '../../lib/supabase';
@@ -412,7 +412,53 @@ export default function CollectorStoresScreen() {
             </YStack>
           )}
         </ScrollView>
+
+        {/* Floating Action Button for Quick Collection */}
+        <View style={[styles.fabContainer, { bottom: insets.bottom + 20 }]}>
+          <TouchableOpacity
+            onPress={() => router.push('/collector/collect-simple')}
+            style={styles.fab}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={[THEME.primary, THEME.gradientMiddle]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.fabGradient}
+            >
+              <Plus size={24} color="white" />
+              <Text fontSize="$4" fontWeight="800" color="white">
+                Quick Collection
+              </Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
       </YStack>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  fabContainer: {
+    position: 'absolute',
+    right: 20,
+    zIndex: 1000,
+  },
+  fab: {
+    borderRadius: 50,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  fabGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+  },
+});
