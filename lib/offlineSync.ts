@@ -564,6 +564,32 @@ class OfflineSyncService {
 
     this.notifyStatusChange();
   }
+
+  // Clear all data (called on logout to prevent data leakage between users)
+  async clearAllData(): Promise<void> {
+    if (!this.db) return;
+
+    try {
+      console.log('Clearing all offline sync data...');
+
+      // Delete all pending visits and surveys
+      await this.db.runAsync(`DELETE FROM pending_visits`);
+      await this.db.runAsync(`DELETE FROM pending_surveys`);
+
+      // Clear sync metadata
+      await this.db.runAsync(`DELETE FROM sync_metadata`);
+
+      // Reset state
+      this.isSyncing = false;
+
+      this.notifyStatusChange();
+
+      console.log('Offline sync data cleared successfully');
+    } catch (error) {
+      console.error('Error clearing offline sync data:', error);
+      throw error;
+    }
+  }
 }
 
 export const offlineSyncService = new OfflineSyncService();

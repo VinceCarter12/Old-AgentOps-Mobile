@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../services/supabase';
 import { User, UserRole } from '../types/user';
 import { Session } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { offlineSyncService } from '../lib/offlineSync';
+import { offlineStorage } from '../lib/offlineStorage';
 
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -109,6 +112,36 @@ export const useAuth = () => {
   const signOut = async () => {
     try {
       setLoading(true);
+
+      // Clear all offline data before signing out
+      console.log('Clearing all offline data on logout...');
+
+      // Clear offline sync service data (SQLite)
+      await offlineSyncService.clearAllData();
+
+      // Clear offline storage data (AsyncStorage)
+      await offlineStorage.clearAllOfflineData();
+
+      // Clear all user-specific AsyncStorage data
+      await AsyncStorage.multiRemove([
+        'cached_user_profile',
+        'cached_user_email',
+        'cached_user_id',
+        'cached_user_info',
+        'cached_map_stores',
+        'cached_map_surveys',
+        'cached_announcements',
+        'read_announcements',
+        'announcements_last_read',
+        'tracking_user_id',
+        'tracking_attendance_id',
+        'tracking_active',
+        'supabase_session'
+      ]);
+
+      console.log('All offline data cleared');
+
+      // Sign out from Supabase
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
     } catch (err) {

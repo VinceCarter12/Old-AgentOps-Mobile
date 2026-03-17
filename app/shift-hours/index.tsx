@@ -55,9 +55,9 @@ const THEME = {
   textSecondary: "#6b7280",
 };
 
-interface AttendanceRecord {
-  id?: string;
-  user_id: string;
+interface AttendanceSession {
+  id?: number;
+  user_id: number;
   work_date: string;
   clock_in_time: string;
   clock_out_time?: string;
@@ -65,8 +65,19 @@ interface AttendanceRecord {
   clock_in_long?: number;
   clock_out_lat?: number;
   clock_out_long?: number;
-  selfie_url?: string;
+  duration_minutes?: number;
+  auto_clocked_out?: boolean;
   updated_at?: string;
+}
+
+interface AttendanceSummary {
+  id?: number;
+  user_id: number;
+  work_date: string;
+  total_hours: number;
+  total_sessions: number;
+  first_clock_in: string;
+  last_clock_out?: string;
 }
 
 export default function ShiftHoursScreen() {
@@ -74,8 +85,9 @@ export default function ShiftHoursScreen() {
   const insets = useSafeAreaInsets();
 
   const [loading, setLoading] = useState(true);
-  const [todayAttendance, setTodayAttendance] =
-    useState<AttendanceRecord | null>(null);
+  const [currentSession, setCurrentSession] = useState<AttendanceSession | null>(null);
+  const [todaySessions, setTodaySessions] = useState<AttendanceSession[]>([]);
+  const [todaySummary, setTodaySummary] = useState<AttendanceSummary | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [location, setLocation] = useState<{
     lat: number;
@@ -348,9 +360,20 @@ export default function ShiftHoursScreen() {
       const today = new Date().toISOString().split("T")[0];
 
       // Always try to load from cache first
-      const localData = await AsyncStorage.getItem(`attendance_${today}`);
-      if (localData) {
-        setTodayAttendance(JSON.parse(localData));
+      const cachedSessions = await AsyncStorage.getItem(`attendance_sessions_${today}`);
+      const cachedSummary = await AsyncStorage.getItem(`attendance_summary_${today}`);
+
+      if (cachedSessions) {
+        const sessions = JSON.parse(cachedSessions);
+        setTodaySessions(sessions);
+
+        // Find current active session (no clock_out_time)
+        const activeSession = sessions.find((s: AttendanceSession) => !s.clock_out_time);
+        setCurrentSession(activeSession || null);
+      }
+
+      if (cachedSummary) {
+        setTodaySummary(JSON.parse(cachedSummary));
       }
 
       // Check network connectivity before attempting online query
@@ -364,29 +387,50 @@ export default function ShiftHoursScreen() {
 
       // Online - try to fetch fresh data from Supabase
       try {
-        const { data, error } = await supabase
-          .from("attendance")
+        // Load all sessions for today
+        const { data: sessionsData, error: sessionsError } = await supabase
+          .from("attendance_sessions")
+          .select("*")
+          .eq("user_id", uid)
+          .eq("work_date", today)
+          .order("clock_in_time", { ascending: true });
+
+        if (sessionsError && sessionsError.code !== "PGRST116") {
+          console.error("Error loading sessions:", sessionsError);
+          setIsOnline(false);
+        } else if (sessionsData) {
+          setTodaySessions(sessionsData);
+          setIsOnline(true);
+
+          // Find current active session
+          const activeSession = sessionsData.find((s) => !s.clock_out_time);
+          setCurrentSession(activeSession || null);
+
+          // Cache sessions
+          await AsyncStorage.setItem(
+            `attendance_sessions_${today}`,
+            JSON.stringify(sessionsData),
+          );
+        }
+
+        // Load summary
+        const { data: summaryData, error: summaryError } = await supabase
+          .from("attendance_summary")
           .select("*")
           .eq("user_id", uid)
           .eq("work_date", today)
           .single();
 
-        if (error && error.code !== "PGRST116") {
-          // Error but not "no rows" - stay with cached data
-          console.error("Error loading attendance:", error);
-          setIsOnline(false);
-        } else {
-          // Successfully loaded from server
-          setTodayAttendance(data);
-          setIsOnline(true);
+        if (summaryError && summaryError.code !== "PGRST116") {
+          console.error("Error loading summary:", summaryError);
+        } else if (summaryData) {
+          setTodaySummary(summaryData);
 
-          // Update cache with fresh data
-          if (data) {
-            await AsyncStorage.setItem(
-              `attendance_${today}`,
-              JSON.stringify(data),
-            );
-          }
+          // Cache summary
+          await AsyncStorage.setItem(
+            `attendance_summary_${today}`,
+            JSON.stringify(summaryData),
+          );
         }
       } catch (error) {
         // Network error - stay with cached data
@@ -429,8 +473,8 @@ export default function ShiftHoursScreen() {
       return;
     }
 
-    if (todayAttendance?.clock_in_time) {
-      Alert.alert("Already Clocked In", "You have already clocked in today.");
+    if (currentSession) {
+      Alert.alert("Already Clocked In", "You have an active session. Please clock out first.");
       return;
     }
 
@@ -468,19 +512,18 @@ export default function ShiftHoursScreen() {
         userId,
       );
 
-      const attendanceRecord: AttendanceRecord = {
-        user_id: userId,
+      const sessionRecord: Partial<AttendanceSession> = {
+        user_id: parseInt(userId),
         work_date: today,
         clock_in_time: now,
         clock_in_lat: location?.lat,
         clock_in_long: location?.lng,
-        updated_at: now,
       };
 
-      console.log("📝 Inserting attendance record to Supabase...");
+      console.log("📝 Inserting attendance session to Supabase...");
       const { data, error } = await supabase
-        .from("attendance")
-        .insert([attendanceRecord])
+        .from("attendance_sessions")
+        .insert([sessionRecord])
         .select()
         .single();
 
@@ -493,23 +536,21 @@ export default function ShiftHoursScreen() {
 
       if (error) {
         console.error("❌ Clock in error:", error);
+        const tempSession = { ...sessionRecord, id: Date.now() } as AttendanceSession;
         await AsyncStorage.setItem(
-          `attendance_${today}`,
-          JSON.stringify(attendanceRecord),
+          `pending_session_${Date.now()}`,
+          JSON.stringify(tempSession),
         );
-        await AsyncStorage.setItem(
-          "pending_clock_in",
-          JSON.stringify(attendanceRecord),
-        );
+        setCurrentSession(tempSession);
+        setTodaySessions([...todaySessions, tempSession]);
         setIsOnline(false);
-        setTodayAttendance(attendanceRecord);
         Alert.alert(
           "Success (Offline)",
           "Clocked in successfully! Will sync when online.",
         );
 
         // Start GPS tracking even if offline
-        const gpsStarted = await startGPSTracking(parseInt(userId), 0); // Use temp ID 0 for offline
+        const gpsStarted = await startGPSTracking(parseInt(userId), 0);
         if (!gpsStarted) {
           Alert.alert(
             "Warning",
@@ -517,22 +558,28 @@ export default function ShiftHoursScreen() {
           );
         }
       } else {
-        setTodayAttendance(data);
+        setCurrentSession(data);
+        setTodaySessions([...todaySessions, data]);
         setIsOnline(true);
 
-        // Start GPS tracking with actual attendance ID
-        const attendanceId =
-          typeof data.id === "string" ? parseInt(data.id) : data.id;
+        // Update cache
+        await AsyncStorage.setItem(
+          `attendance_sessions_${today}`,
+          JSON.stringify([...todaySessions, data]),
+        );
+
+        // Update or create summary
+        await updateAttendanceSummary(parseInt(userId), today);
+
+        // Start GPS tracking with actual session ID
+        const sessionId = data.id;
         console.log(
           "Starting GPS tracking - User ID:",
           userId,
-          "Attendance ID:",
-          attendanceId,
+          "Session ID:",
+          sessionId,
         );
-        const gpsStarted = await startGPSTracking(
-          parseInt(userId),
-          attendanceId,
-        );
+        const gpsStarted = await startGPSTracking(parseInt(userId), sessionId);
 
         // Start auto clock-out monitoring at 5:30 PM
         const autoClockOutTimer = startAutoClockOutMonitoring(userId);
@@ -561,27 +608,83 @@ export default function ShiftHoursScreen() {
     }
   };
 
+  const updateAttendanceSummary = async (userId: number, workDate: string) => {
+    try {
+      // Fetch all completed sessions for today
+      const { data: sessions, error } = await supabase
+        .from("attendance_sessions")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("work_date", workDate)
+        .order("clock_in_time", { ascending: true });
+
+      if (error || !sessions || sessions.length === 0) {
+        console.error("Error fetching sessions for summary:", error);
+        return;
+      }
+
+      // Calculate totals
+      const completedSessions = sessions.filter((s) => s.clock_out_time);
+      const totalMinutes = completedSessions.reduce(
+        (sum, s) => sum + (s.duration_minutes || 0),
+        0,
+      );
+      const totalHours = parseFloat((totalMinutes / 60).toFixed(2));
+
+      const firstClockIn = sessions[0].clock_in_time;
+      const lastSession = sessions[sessions.length - 1];
+      const lastClockOut = lastSession.clock_out_time;
+
+      // Upsert summary
+      const summaryData = {
+        user_id: userId,
+        work_date: workDate,
+        total_hours: totalHours,
+        total_sessions: sessions.length,
+        first_clock_in: firstClockIn,
+        last_clock_out: lastClockOut,
+      };
+
+      const { data: updatedSummary, error: summaryError } = await supabase
+        .from("attendance_summary")
+        .upsert(summaryData, {
+          onConflict: "user_id,work_date",
+        })
+        .select()
+        .single();
+
+      if (summaryError) {
+        console.error("Error updating summary:", summaryError);
+      } else {
+        setTodaySummary(updatedSummary);
+
+        // Cache summary
+        await AsyncStorage.setItem(
+          `attendance_summary_${workDate}`,
+          JSON.stringify(updatedSummary),
+        );
+      }
+    } catch (error) {
+      console.error("Error in updateAttendanceSummary:", error);
+    }
+  };
+
   const handleClockOut = async () => {
     if (!location) {
       Alert.alert("Error", "Please wait for GPS location...");
       return;
     }
 
-    if (!todayAttendance?.clock_in_time) {
+    if (!currentSession) {
       Alert.alert("Not Clocked In", "You need to clock in first.");
       return;
     }
 
-    if (todayAttendance?.clock_out_time) {
-      Alert.alert("Already Clocked Out", "You have already clocked out today.");
-      return;
-    }
-
     // ANTI-CHEAT: Validate distance between clock-in and clock-out locations
-    if (todayAttendance.clock_in_lat && todayAttendance.clock_in_long) {
+    if (currentSession.clock_in_lat && currentSession.clock_in_long) {
       const distance = calculateDistance(
-        todayAttendance.clock_in_lat,
-        todayAttendance.clock_in_long,
+        currentSession.clock_in_lat,
+        currentSession.clock_in_long,
         location.lat,
         location.lng,
       );
@@ -631,34 +734,44 @@ export default function ShiftHoursScreen() {
 
       const now = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}.${milliseconds}`;
 
+      // Calculate duration in minutes
+      const clockInTime = new Date(
+        currentSession!.clock_in_time.replace(" ", "T"),
+      );
+      const clockOutTime = nowDate;
+      const durationMs = clockOutTime.getTime() - clockInTime.getTime();
+      const durationMinutes = Math.floor(durationMs / (1000 * 60));
+
       const updateData = {
         clock_out_time: now,
         clock_out_lat: location?.lat,
         clock_out_long: location?.lng,
-        updated_at: now,
+        duration_minutes: durationMinutes,
       };
 
-      if (todayAttendance?.id) {
+      if (currentSession?.id) {
         const { data, error } = await supabase
-          .from("attendance")
+          .from("attendance_sessions")
           .update(updateData)
-          .eq("id", todayAttendance.id)
+          .eq("id", currentSession.id)
           .select()
           .single();
 
         if (error) {
           console.error("Clock out error:", error);
-          const updatedRecord = { ...todayAttendance, ...updateData };
+          const updatedSession = { ...currentSession, ...updateData };
           await AsyncStorage.setItem(
-            `attendance_${today}`,
-            JSON.stringify(updatedRecord),
+            `pending_clock_out_${currentSession.id}`,
+            JSON.stringify(updatedSession),
           );
-          await AsyncStorage.setItem(
-            "pending_clock_out",
-            JSON.stringify(updatedRecord),
-          );
-          setTodayAttendance(updatedRecord);
+          setCurrentSession(null);
           setIsOnline(false);
+
+          // Update sessions list
+          const updatedSessions = todaySessions.map((s) =>
+            s.id === currentSession.id ? updatedSession : s,
+          );
+          setTodaySessions(updatedSessions);
 
           // Stop GPS tracking
           await stopGPSTracking();
@@ -667,8 +780,23 @@ export default function ShiftHoursScreen() {
             "Clocked out successfully! GPS tracking stopped. Will sync when online.",
           );
         } else {
-          setTodayAttendance(data);
+          setCurrentSession(null);
           setIsOnline(true);
+
+          // Update sessions list
+          const updatedSessions = todaySessions.map((s) =>
+            s.id === data.id ? data : s,
+          );
+          setTodaySessions(updatedSessions);
+
+          // Update cache
+          await AsyncStorage.setItem(
+            `attendance_sessions_${today}`,
+            JSON.stringify(updatedSessions),
+          );
+
+          // Update summary
+          await updateAttendanceSummary(parseInt(userId), today);
 
           // Stop GPS tracking
           await stopGPSTracking();
@@ -677,20 +805,6 @@ export default function ShiftHoursScreen() {
             "Clocked out successfully! GPS tracking stopped.",
           );
         }
-      } else {
-        const updatedRecord = {
-          ...todayAttendance,
-          ...updateData,
-        } as AttendanceRecord;
-        await AsyncStorage.setItem(
-          `attendance_${today}`,
-          JSON.stringify(updatedRecord),
-        );
-        setTodayAttendance(updatedRecord);
-        Alert.alert(
-          "Success (Offline)",
-          "Clocked out successfully! Will sync when online.",
-        );
       }
     } catch (error) {
       console.error("Clock out error:", error);
@@ -701,26 +815,34 @@ export default function ShiftHoursScreen() {
   };
 
   const getWorkDuration = () => {
-    if (!todayAttendance?.clock_in_time) return "0h 0m";
+    // If we have a summary with completed sessions, show that plus current session
+    let totalMinutes = 0;
 
-    // Parse timestamps correctly (handle both ISO and PostgreSQL formats)
-    const parseTimestamp = (timeStr: string) => {
-      if (timeStr.includes('T') || timeStr.includes('Z')) {
-        return new Date(timeStr);
-      } else {
-        // PostgreSQL timestamp without timezone - treat as local time
-        return new Date(timeStr.replace(' ', 'T'));
-      }
-    };
+    // Add completed sessions from summary
+    if (todaySummary && todaySummary.total_hours > 0) {
+      totalMinutes = Math.floor(todaySummary.total_hours * 60);
+    }
 
-    const startTime = parseTimestamp(todayAttendance.clock_in_time);
-    const endTime = todayAttendance.clock_out_time
-      ? parseTimestamp(todayAttendance.clock_out_time)
-      : new Date(); // Use fresh Date() for real-time updates
+    // If there's a current active session, add its duration
+    if (currentSession?.clock_in_time) {
+      const parseTimestamp = (timeStr: string) => {
+        if (timeStr.includes("T") || timeStr.includes("Z")) {
+          return new Date(timeStr);
+        } else {
+          return new Date(timeStr.replace(" ", "T"));
+        }
+      };
 
-    const diff = endTime.getTime() - startTime.getTime();
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const startTime = parseTimestamp(currentSession.clock_in_time);
+      const endTime = new Date();
+
+      const diff = endTime.getTime() - startTime.getTime();
+      const currentMinutes = Math.floor(diff / (1000 * 60));
+      totalMinutes += currentMinutes;
+    }
+
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
 
     return `${hours}h ${minutes}m`;
   };
@@ -772,9 +894,9 @@ export default function ShiftHoursScreen() {
     );
   }
 
-  const isClockedIn =
-    todayAttendance?.clock_in_time && !todayAttendance?.clock_out_time;
-  const isClockedOut = todayAttendance?.clock_out_time;
+  const isClockedIn = currentSession !== null;
+  const hasWorkedToday = todaySessions.length > 0;
+  const hasCompletedAllSessions = todaySessions.length > 0 && !currentSession;
 
   return (
     <YStack flex={1} backgroundColor={THEME.background}>
@@ -890,7 +1012,7 @@ export default function ShiftHoursScreen() {
               You&apos;re clocked in for the day
             </Text>
           </LinearGradient>
-        ) : isClockedOut ? (
+        ) : hasCompletedAllSessions ? (
           <LinearGradient
             colors={['#dc2626', '#ef4444', '#f87171']}
             start={{ x: 0, y: 0 }}
@@ -959,7 +1081,7 @@ export default function ShiftHoursScreen() {
         )}
 
         {/* Today's Summary - Compact Modern Design */}
-        {todayAttendance?.clock_in_time && (
+        {hasWorkedToday && (
           <Card
             backgroundColor={THEME.cardBg}
             padding="$4"
@@ -1002,15 +1124,16 @@ export default function ShiftHoursScreen() {
                   </XStack>
                   <Text fontWeight="800" color={THEME.textPrimary} fontSize="$6">
                     {(() => {
-                      // Parse timestamp - if it doesn't have 'Z' or timezone, treat as local
-                      const timeStr = todayAttendance.clock_in_time;
+                      if (!todaySessions.length) return "--:--";
+
+                      // Show first session's clock in time
+                      const firstSession = todaySessions[0];
+                      const timeStr = firstSession.clock_in_time;
                       let clockInDate;
 
                       if (timeStr.includes('T') || timeStr.includes('Z')) {
-                        // ISO format - parse normally
                         clockInDate = new Date(timeStr);
                       } else {
-                        // PostgreSQL timestamp without timezone - treat as local
                         clockInDate = new Date(timeStr.replace(' ', 'T'));
                       }
 
@@ -1024,7 +1147,7 @@ export default function ShiftHoursScreen() {
                 </YStack>
 
                 {/* Clock Out */}
-                {todayAttendance.clock_out_time ? (
+                {hasCompletedAllSessions && todaySummary?.last_clock_out ? (
                   <YStack
                     flex={1}
                     backgroundColor="rgba(239, 68, 68, 0.06)"
@@ -1036,20 +1159,17 @@ export default function ShiftHoursScreen() {
                     <XStack alignItems="center" gap="$2" marginBottom="$1">
                       <LogOut size={16} color={THEME.error} />
                       <Text color={THEME.textSecondary} fontSize="$2" fontWeight="600">
-                        Clock Out
+                        Last Clock Out
                       </Text>
                     </XStack>
                     <Text fontWeight="800" color={THEME.textPrimary} fontSize="$6">
                       {(() => {
-                        // Parse timestamp - if it doesn't have 'Z' or timezone, treat as local
-                        const timeStr = todayAttendance.clock_out_time;
+                        const timeStr = todaySummary.last_clock_out;
                         let clockOutDate;
 
                         if (timeStr.includes('T') || timeStr.includes('Z')) {
-                          // ISO format - parse normally
                           clockOutDate = new Date(timeStr);
                         } else {
-                          // PostgreSQL timestamp without timezone - treat as local
                           clockOutDate = new Date(timeStr.replace(' ', 'T'));
                         }
 
@@ -1105,13 +1225,25 @@ export default function ShiftHoursScreen() {
                     >
                       <Clock size={18} color="#ffffff" />
                     </YStack>
-                    <Text color="#ffffff" fontSize="$4" fontWeight="700">
-                      Total Duration
-                    </Text>
+                    <YStack>
+                      <Text color="#ffffff" fontSize="$4" fontWeight="700">
+                        Total Hours Today
+                      </Text>
+                      {currentSession && (
+                        <Text color="rgba(255,255,255,0.8)" fontSize="$2">
+                          Currently working...
+                        </Text>
+                      )}
+                    </YStack>
                   </XStack>
-                  <Text fontWeight="900" color="#ffffff" fontSize="$7">
-                    {getWorkDuration()}
-                  </Text>
+                  <YStack alignItems="flex-end">
+                    <Text fontWeight="900" color="#ffffff" fontSize="$7">
+                      {getWorkDuration()}
+                    </Text>
+                    <Text color="rgba(255,255,255,0.8)" fontSize="$2">
+                      {todaySessions.length} session{todaySessions.length !== 1 ? 's' : ''}
+                    </Text>
+                  </YStack>
                 </XStack>
               </LinearGradient>
 
@@ -1173,7 +1305,7 @@ export default function ShiftHoursScreen() {
         )}
 
         {/* Enhanced Action Buttons */}
-        {!isClockedOut && (
+        {(
           <YStack gap="$3">
             {!isClockedIn ? (
               <Button
