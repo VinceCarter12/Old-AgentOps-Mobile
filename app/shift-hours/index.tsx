@@ -536,6 +536,10 @@ export default function ShiftHoursScreen() {
 
       if (error) {
         console.error("❌ Clock in error:", error);
+        console.error("Error details:", JSON.stringify(error, null, 2));
+        console.error("Error code:", error.code);
+        console.error("Error message:", error.message);
+
         const tempSession = { ...sessionRecord, id: Date.now() } as AttendanceSession;
         await AsyncStorage.setItem(
           `pending_session_${Date.now()}`,
@@ -545,8 +549,8 @@ export default function ShiftHoursScreen() {
         setTodaySessions([...todaySessions, tempSession]);
         setIsOnline(false);
         Alert.alert(
-          "Success (Offline)",
-          "Clocked in successfully! Will sync when online.",
+          "Error",
+          `Failed to clock in: ${error.message}. Please check your database permissions.`,
         );
 
         // Start GPS tracking even if offline
