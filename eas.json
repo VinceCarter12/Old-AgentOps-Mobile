@@ -39,7 +39,7 @@
         "simulator": false
       },
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "apk"
       },
       "env": {
         "APP_VARIANT": "production"
@@ -52,6 +52,20 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "internal": {
+      "distribution": "internal",
+      "ios": {
+        "resourceClass": "m-medium",
+        "simulator": false
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "production"
+      },
+      "autoIncrement": true
     }
   },
   "submit": {
