@@ -3,7 +3,7 @@ import { View, FlatList, TouchableOpacity, RefreshControl, Alert, StyleSheet } f
 import { Text, YStack, XStack, Spinner } from 'tamagui';
 import { supabase } from '../../lib/supabase';
 import { useRouter } from 'expo-router';
-import { Package, MapPin, Calendar, CheckCircle, ChevronRight, Store, Clock, Plus, Users, TrendingUp, Building2, ClipboardList } from '@tamagui/lucide-icons';
+import { Package, MapPin, Calendar, CheckCircle, ChevronRight, Clock, Plus, Users, TrendingUp, Building2, ClipboardList } from '@tamagui/lucide-icons';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -149,7 +149,9 @@ export default function SalesHomeScreen() {
     return { text: 'In Progress', color: '#2b805c', bgColor: '#dcfce7', icon: Package };
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const completedCount = assignments.filter(a => a.today_visit?.status === 'COMPLETED').length;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const pendingCount = assignments.filter(a => !a.today_visit).length;
 
   // Filter assignments by selected category

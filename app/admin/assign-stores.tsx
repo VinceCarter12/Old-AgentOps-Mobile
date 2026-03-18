@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { ScrollView, TouchableOpacity, Alert } from 'react-native';
-import { YStack, XStack, Text, Spinner, Select, TextArea, Button, Checkbox } from 'tamagui';
+import { YStack, XStack, Text, Spinner, Select, TextArea } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, Users, Store, Check, ChevronDown, Package } from '@tamagui/lucide-icons';
+import { ArrowLeft, Users, Store, Check, ChevronDown } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack } from 'expo-router';
 import { supabase } from '../../lib/supabase';
@@ -35,7 +35,7 @@ interface Collector {
   current_assignments?: number;
 }
 
-interface Store {
+interface StoreData {
   id: string;
   store_name: string;
   address: string;
@@ -49,7 +49,7 @@ export default function AssignStoresScreen() {
   const insets = useSafeAreaInsets();
 
   const [collectors, setCollectors] = useState<Collector[]>([]);
-  const [stores, setStores] = useState<Store[]>([]);
+  const [stores, setStores] = useState<StoreData[]>([]);
   const [selectedCollectorId, setSelectedCollectorId] = useState<string>('');
   const [selectedStoreIds, setSelectedStoreIds] = useState<Set<string>>(new Set());
   const [priority, setPriority] = useState<string>('MEDIUM');
@@ -60,6 +60,7 @@ export default function AssignStoresScreen() {
 
   useEffect(() => {
     fetchData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -181,7 +182,7 @@ export default function AssignStoresScreen() {
         })
       );
 
-      const validStores = storesWithInfo.filter((s): s is Store => s !== null);
+      const validStores = storesWithInfo.filter((s): s is StoreData => s !== null);
       setStores(validStores);
     } catch (error) {
       console.error('Error fetching stores:', error);

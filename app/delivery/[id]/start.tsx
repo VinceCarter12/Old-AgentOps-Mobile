@@ -24,6 +24,7 @@ export default function StartDeliveryScreen() {
 
   useEffect(() => {
     fetchOrderDetails();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchOrderDetails = async () => {
@@ -183,7 +184,7 @@ export default function StartDeliveryScreen() {
         </XStack>
       </LinearGradient>
 
-      <ScrollView flex={1}>
+      <ScrollView style={{ flex: 1 }}>
         <YStack padding="$4" gap="$4" paddingBottom="$32">
           {/* Info Card */}
           <View style={styles.infoCard}>
@@ -196,7 +197,7 @@ export default function StartDeliveryScreen() {
                   Starting Your Delivery
                 </Text>
                 <Text fontSize={13} color="#64748b" marginTop="$1" lineHeight={18}>
-                  Record your vehicle's odometer reading before departing
+                  Record your vehicle&apos;s odometer reading before departing
                 </Text>
               </YStack>
             </XStack>
@@ -225,7 +226,7 @@ export default function StartDeliveryScreen() {
               style={{ fontSize: 18, fontWeight: '600' }}
             />
             <Text fontSize="$2" color="#64748b" marginTop="$2">
-              Check your vehicle's odometer and enter the exact reading
+              Check your vehicle&apos;s odometer and enter the exact reading
             </Text>
           </View>
 
@@ -268,7 +269,7 @@ export default function StartDeliveryScreen() {
               </Button>
             )}
             <Text fontSize="$2" color="#64748b" marginTop="$2">
-              Take a clear photo of your vehicle's odometer display
+              Take a clear photo of your vehicle&apos;s odometer display
             </Text>
           </View>
 

@@ -106,6 +106,7 @@ export default function AnnouncementScreen() {
         supabase.removeChannel(channel);
       };
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnline]);
 
   const loadReadAnnouncements = async () => {
@@ -142,7 +143,7 @@ export default function AnnouncementScreen() {
         } else {
           setAnnouncements([]);
         }
-      } catch (cacheError) {
+      } catch {
         // Silent failure - expected when offline
         setAnnouncements([]);
       }
@@ -171,10 +172,10 @@ export default function AnnouncementScreen() {
       // Cache announcements data
       try {
         await AsyncStorage.setItem('cached_announcements', JSON.stringify(data || []));
-      } catch (cacheError) {
+      } catch {
         // Silent - caching is optional
       }
-    } catch (error: any) {
+    } catch {
       // Load from cache on error
       try {
         const cachedAnnouncements = await AsyncStorage.getItem('cached_announcements');
@@ -184,7 +185,7 @@ export default function AnnouncementScreen() {
         } else {
           setAnnouncements([]);
         }
-      } catch (cacheError) {
+      } catch {
         // Silent - cache may not exist yet
         setAnnouncements([]);
       }
@@ -285,6 +286,7 @@ export default function AnnouncementScreen() {
           useNativeDriver: true,
         }),
       ]).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const theme = getPriorityTheme(item.priority);
@@ -479,7 +481,7 @@ export default function AnnouncementScreen() {
                 No Announcements
               </Text>
               <Text fontSize={16} style={styles.emptySubtitle}>
-                You're all caught up! Check back later for updates.
+                You&apos;re all caught up! Check back later for updates.
               </Text>
             </View>
           ) : (

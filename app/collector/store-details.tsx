@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { YStack, XStack, Text, Spinner } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, Store, DollarSign, MapPin, Calendar, Receipt, User } from '@tamagui/lucide-icons';
+import { ArrowLeft, DollarSign, MapPin, Calendar, Receipt, User } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../../lib/supabase';

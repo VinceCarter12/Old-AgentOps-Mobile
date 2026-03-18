@@ -22,8 +22,6 @@ import * as ImagePicker from 'expo-image-picker';
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../lib/supabase';
-import { StoreInsert } from '../../lib/types';
-import { decode } from 'base64-arraybuffer';
 import * as FileSystem from 'expo-file-system/legacy';
 import { offlineSyncService } from '../../lib/offlineSync';
 import {
@@ -165,6 +163,7 @@ export default function AddSurveyScreen() {
   const [contactNumber, setContactNumber] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [currentSupplier, setCurrentSupplier] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [address, setAddress] = useState(''); // Keep for backward compatibility
   const [addressLine1, setAddressLine1] = useState(''); // Street/Building
   const [addressLine2, setAddressLine2] = useState(''); // Barangay/Subdivision

@@ -50,7 +50,8 @@ export default function RootLayout() {
           {/* Optional update banner */}
           {showOptionalUpdate && updateStatus && (
             <OptionalUpdateBanner
-              version={updateStatus.latestVersion}
+              visible={showOptionalUpdate}
+              latestVersion={updateStatus.latestVersion}
               onDismiss={dismissBanner}
             />
           )}
@@ -60,6 +61,7 @@ export default function RootLayout() {
           {/* Force update modal (blocks app if update is required) */}
           {showForcedUpdate && updateStatus && (
             <ForceUpdateModal
+              visible={showForcedUpdate}
               currentVersion={updateStatus.currentVersion}
               requiredVersion={updateStatus.latestVersion}
             />

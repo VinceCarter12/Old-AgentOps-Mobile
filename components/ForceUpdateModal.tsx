@@ -95,7 +95,7 @@ export function ForceUpdateModal({
           marginTop="$6"
           paddingHorizontal="$4"
         >
-          You'll be redirected to the app store to download the latest version.
+          You&apos;ll be redirected to the app store to download the latest version.
         </Text>
       </YStack>
     </Modal>

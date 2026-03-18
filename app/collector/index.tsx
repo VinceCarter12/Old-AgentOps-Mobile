@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { ScrollView, TouchableOpacity, RefreshControl, Alert, View, StyleSheet } from 'react-native';
 import { YStack, XStack, Text, Spinner } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, Store, DollarSign, MapPin, Calendar, AlertCircle, Receipt, Plus } from '@tamagui/lucide-icons';
+import { ArrowLeft, Store, MapPin, Calendar, Receipt, Plus } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack } from 'expo-router';
 import { supabase } from '../../lib/supabase';
@@ -42,6 +42,7 @@ export default function CollectorStoresScreen() {
 
   useEffect(() => {
     fetchCollectorId();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchCollectorId = async () => {

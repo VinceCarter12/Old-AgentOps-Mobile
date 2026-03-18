@@ -163,7 +163,7 @@ export default function AssignedStoresScreen() {
           "cached_assigned_stores",
           JSON.stringify(transformedStores),
         );
-      } catch (cacheError) {
+      } catch {
         // Silent
       }
     } catch (error: any) {

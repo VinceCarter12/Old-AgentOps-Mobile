@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { ScrollView, Alert, Image, TouchableOpacity, TextInput, StyleSheet, KeyboardAvoidingView, Platform, View } from 'react-native';
-import { Text, YStack, XStack, Button, Card, Spinner } from 'tamagui';
+import { Text, YStack, XStack, Card, Spinner } from 'tamagui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Camera, MapPin, CheckCircle, AlertCircle, ArrowLeft, Navigation, User, Phone, FileText, WifiOff, Cloud, Clock } from '@tamagui/lucide-icons';
+import { Camera, MapPin, CheckCircle, AlertCircle, ArrowLeft, Navigation, User, FileText, WifiOff, Clock } from '@tamagui/lucide-icons';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
-import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system';
 import { supabase } from '../../lib/supabase';
@@ -37,6 +36,7 @@ export default function SalesVisitScreen() {
   const storeLatitude = parseFloat(params.storeLatitude as string);
   const storeLongitude = parseFloat(params.storeLongitude as string);
   const hasVisit = params.hasVisit === 'true';
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const visitStatus = params.visitStatus as string;
 
   // Form fields
@@ -67,6 +67,7 @@ export default function SalesVisitScreen() {
 
       return () => clearInterval(interval);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasVisit, visitSubmitted]);
 
   const checkOnlineStatus = async () => {

@@ -4,9 +4,7 @@ import { YStack, XStack, Text, Spinner } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowLeft,
-  Store,
   MapPin,
-  Phone,
   User,
   Calendar,
   TrendingUp,
@@ -78,6 +76,7 @@ export default function StoreDetailsScreen() {
     if (params.surveyId && params.assignmentId) {
       fetchStoreDetails();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.surveyId, params.assignmentId]);
 
   const fetchStoreDetails = async () => {

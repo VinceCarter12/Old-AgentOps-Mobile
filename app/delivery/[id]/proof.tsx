@@ -1,29 +1,40 @@
-import { useState, useEffect, useRef } from 'react';
-import { ScrollView, TouchableOpacity, Alert, Image as RNImage } from 'react-native';
-import { YStack, XStack, Text, Button, Spinner, Input, TextArea } from 'tamagui';
 import {
   ArrowLeft,
   Camera,
-  FileSignature,
-  User,
-  MapPin,
-  FileText,
   CheckCircle,
-  Image as ImageIcon,
-  Gauge,
-  Fuel,
   DollarSign,
-  Receipt
-} from '@tamagui/lucide-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { supabase } from '../../../lib/supabase';
-import * as Location from 'expo-location';
-import * as ImagePicker from 'expo-image-picker';
-import SignatureCanvas from 'react-native-signature-canvas';
-import { decode, encode } from 'base64-arraybuffer';
+  FileSignature,
+  FileText,
+  Fuel,
+  Gauge,
+  Image as ImageIcon,
+  MapPin,
+  User,
+} from "@tamagui/lucide-icons";
+import * as ImagePicker from "expo-image-picker";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Location from "expo-location";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  Image as RNImage,
+  ScrollView,
+  TouchableOpacity,
+} from "react-native";
+import SignatureCanvas from "react-native-signature-canvas";
+import {
+  Button,
+  Input,
+  Spinner,
+  Text,
+  TextArea,
+  XStack,
+  YStack,
+} from "tamagui";
+import { supabase } from "../../../lib/supabase";
 
-const PRIMARY_GREEN = '#2b805c';
+const PRIMARY_GREEN = "#2b805c";
 
 export default function ProofOfDeliveryScreen() {
   const router = useRouter();
@@ -34,28 +45,32 @@ export default function ProofOfDeliveryScreen() {
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [signatureData, setSignatureData] = useState<string | null>(null);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
-  const [receiverName, setReceiverName] = useState('');
-  const [deliveryNotes, setDeliveryNotes] = useState('');
-  const [gpsCoords, setGpsCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [receiverName, setReceiverName] = useState("");
+  const [deliveryNotes, setDeliveryNotes] = useState("");
+  const [gpsCoords, setGpsCoords] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
   const [dieselPhotoUri, setDieselPhotoUri] = useState<string | null>(null);
   const [kmInPhotoUri, setKmInPhotoUri] = useState<string | null>(null);
-  const [orderNumber, setOrderNumber] = useState<string>('');
-  const [kmIn, setKmIn] = useState('');
-  const [dieselConsumed, setDieselConsumed] = useState('');
-  const [dieselPrice, setDieselPrice] = useState('');
+  const [orderNumber, setOrderNumber] = useState<string>("");
+  const [kmIn, setKmIn] = useState("");
+  const [dieselConsumed, setDieselConsumed] = useState("");
+  const [dieselPrice, setDieselPrice] = useState("");
 
   useEffect(() => {
     requestPermissions();
     getCurrentLocation();
     fetchOrderDetails();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchOrderDetails = async () => {
     try {
       const { data, error } = await supabase
-        .from('delivery_orders')
-        .select('order_number, km_out, start_latitude, start_longitude')
-        .eq('id', id)
+        .from("delivery_orders")
+        .select("order_number, km_out, start_latitude, start_longitude")
+        .eq("id", id)
         .single();
 
       if (error) throw error;
@@ -63,32 +78,41 @@ export default function ProofOfDeliveryScreen() {
         setOrderNumber(data.order_number);
       }
     } catch (error) {
-      console.error('Error fetching order details:', error);
+      console.error("Error fetching order details:", error);
     }
   };
 
   // Calculate distance between two GPS coordinates using Haversine formula
-  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+  const calculateDistance = (
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number,
+  ): number => {
     const R = 6371; // Radius of the Earth in kilometers
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
     const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     const distance = R * c; // Distance in kilometers
     return distance;
   };
 
   const requestPermissions = async () => {
-    const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync();
-    const { status: locationStatus } = await Location.requestForegroundPermissionsAsync();
+    const { status: cameraStatus } =
+      await ImagePicker.requestCameraPermissionsAsync();
+    const { status: locationStatus } =
+      await Location.requestForegroundPermissionsAsync();
 
-    if (cameraStatus !== 'granted' || locationStatus !== 'granted') {
+    if (cameraStatus !== "granted" || locationStatus !== "granted") {
       Alert.alert(
-        'Permissions Required',
-        'Camera and location permissions are required to complete delivery proof'
+        "Permissions Required",
+        "Camera and location permissions are required to complete delivery proof",
       );
     }
   };
@@ -103,15 +127,15 @@ export default function ProofOfDeliveryScreen() {
         longitude: location.coords.longitude,
       });
     } catch (error) {
-      console.error('Error getting location:', error);
-      Alert.alert('Warning', 'Could not get current location');
+      console.error("Error getting location:", error);
+      Alert.alert("Warning", "Could not get current location");
     }
   };
 
   const takePhoto = async () => {
     try {
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -121,15 +145,15 @@ export default function ProofOfDeliveryScreen() {
         setPhotoUri(result.assets[0].uri);
       }
     } catch (error) {
-      console.error('Error taking photo:', error);
-      Alert.alert('Error', 'Failed to take photo');
+      console.error("Error taking photo:", error);
+      Alert.alert("Error", "Failed to take photo");
     }
   };
 
   const takeDieselPhoto = async () => {
     try {
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -139,15 +163,15 @@ export default function ProofOfDeliveryScreen() {
         setDieselPhotoUri(result.assets[0].uri);
       }
     } catch (error) {
-      console.error('Error taking diesel photo:', error);
-      Alert.alert('Error', 'Failed to take diesel photo');
+      console.error("Error taking diesel photo:", error);
+      Alert.alert("Error", "Failed to take diesel photo");
     }
   };
 
   const takeKmInPhoto = async () => {
     try {
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -157,8 +181,8 @@ export default function ProofOfDeliveryScreen() {
         setKmInPhotoUri(result.assets[0].uri);
       }
     } catch (error) {
-      console.error('Error taking KM In photo:', error);
-      Alert.alert('Error', 'Failed to take odometer photo');
+      console.error("Error taking KM In photo:", error);
+      Alert.alert("Error", "Failed to take odometer photo");
     }
   };
 
@@ -167,6 +191,7 @@ export default function ProofOfDeliveryScreen() {
     setShowSignaturePad(false);
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const clearSignature = () => {
     setSignatureData(null);
     if (signatureRef.current) {
@@ -176,27 +201,27 @@ export default function ProofOfDeliveryScreen() {
 
   const validateForm = () => {
     if (!photoUri) {
-      Alert.alert('Error', 'Please take a delivery photo');
+      Alert.alert("Error", "Please take a delivery photo");
       return false;
     }
     if (!signatureData) {
-      Alert.alert('Error', 'Please capture receiver signature');
+      Alert.alert("Error", "Please capture receiver signature");
       return false;
     }
     if (!receiverName.trim()) {
-      Alert.alert('Error', 'Please enter receiver name');
+      Alert.alert("Error", "Please enter receiver name");
       return false;
     }
     if (!gpsCoords) {
-      Alert.alert('Error', 'GPS coordinates are required');
+      Alert.alert("Error", "GPS coordinates are required");
       return false;
     }
     if (!kmInPhotoUri) {
-      Alert.alert('Error', 'Please take a photo of the odometer (KM In)');
+      Alert.alert("Error", "Please take a photo of the odometer (KM In)");
       return false;
     }
     if (!kmIn.trim() || isNaN(parseFloat(kmIn)) || parseFloat(kmIn) <= 0) {
-      Alert.alert('Error', 'Please enter a valid odometer reading (KM In)');
+      Alert.alert("Error", "Please enter a valid odometer reading (KM In)");
       return false;
     }
     return true;
@@ -211,14 +236,14 @@ export default function ProofOfDeliveryScreen() {
       const { data, error } = await supabase.storage
         .from(bucket)
         .upload(path, arrayBuffer, {
-          contentType: 'image/jpeg',
+          contentType: "image/jpeg",
           upsert: false,
         });
 
       if (error) throw error;
       return data.path;
     } catch (error) {
-      console.error('Upload error:', error);
+      console.error("Upload error:", error);
       throw error;
     }
   };
@@ -234,24 +259,36 @@ export default function ProofOfDeliveryScreen() {
       const signaturePath = `deliveries/${id}/signature_${timestamp}.jpg`;
 
       // Upload delivery photo
-      const photoUploadPath = await uploadImage(photoUri!, 'delivery-proofs', photoPath);
+      const photoUploadPath = await uploadImage(
+        photoUri!,
+        "delivery-proofs",
+        photoPath,
+      );
       const { data: photoUrlData } = supabase.storage
-        .from('delivery-proofs')
+        .from("delivery-proofs")
         .getPublicUrl(photoUploadPath);
 
       // Upload signature
-      const signatureUploadPath = await uploadImage(signatureData!, 'delivery-proofs', signaturePath);
+      const signatureUploadPath = await uploadImage(
+        signatureData!,
+        "delivery-proofs",
+        signaturePath,
+      );
       const { data: signatureUrlData } = supabase.storage
-        .from('delivery-proofs')
+        .from("delivery-proofs")
         .getPublicUrl(signatureUploadPath);
 
       // Upload diesel photo if provided
       let dieselPhotoUrl = null;
       if (dieselPhotoUri) {
         const dieselPhotoPath = `deliveries/${id}/diesel_${timestamp}.jpg`;
-        const dieselUploadPath = await uploadImage(dieselPhotoUri, 'delivery-proofs', dieselPhotoPath);
+        const dieselUploadPath = await uploadImage(
+          dieselPhotoUri,
+          "delivery-proofs",
+          dieselPhotoPath,
+        );
         const { data: dieselUrlData } = supabase.storage
-          .from('delivery-proofs')
+          .from("delivery-proofs")
           .getPublicUrl(dieselUploadPath);
         dieselPhotoUrl = dieselUrlData.publicUrl;
       }
@@ -260,45 +297,63 @@ export default function ProofOfDeliveryScreen() {
       let kmInPhotoUrl = null;
       if (kmInPhotoUri) {
         const kmInPhotoPath = `deliveries/${id}/odometer_in_${timestamp}.jpg`;
-        const kmInUploadPath = await uploadImage(kmInPhotoUri, 'delivery-proofs', kmInPhotoPath);
+        const kmInUploadPath = await uploadImage(
+          kmInPhotoUri,
+          "delivery-proofs",
+          kmInPhotoPath,
+        );
         const { data: kmInUrlData } = supabase.storage
-          .from('delivery-proofs')
+          .from("delivery-proofs")
           .getPublicUrl(kmInUploadPath);
         kmInPhotoUrl = kmInUrlData.publicUrl;
       }
 
       // Calculate derived values
       const kmInValue = kmIn.trim() ? parseFloat(kmIn) : null;
-      const dieselConsumedValue = dieselConsumed.trim() ? parseFloat(dieselConsumed) : null;
-      const dieselPriceValue = dieselPrice.trim() ? parseFloat(dieselPrice) : null;
+      const dieselConsumedValue = dieselConsumed.trim()
+        ? parseFloat(dieselConsumed)
+        : null;
+      const dieselPriceValue = dieselPrice.trim()
+        ? parseFloat(dieselPrice)
+        : null;
 
       // Get start GPS coordinates from database to calculate distance
       const { data: orderData } = await supabase
-        .from('delivery_orders')
-        .select('km_out, start_latitude, start_longitude')
-        .eq('id', id)
+        .from("delivery_orders")
+        .select("km_out, start_latitude, start_longitude")
+        .eq("id", id)
         .single();
 
       // Calculate kilometers from GPS coordinates (Haversine formula)
       let kilometers = null;
-      if (orderData?.start_latitude && orderData?.start_longitude && gpsCoords) {
+      if (
+        orderData?.start_latitude &&
+        orderData?.start_longitude &&
+        gpsCoords
+      ) {
         kilometers = calculateDistance(
           orderData.start_latitude,
           orderData.start_longitude,
           gpsCoords.latitude,
-          gpsCoords.longitude
+          gpsCoords.longitude,
         );
       }
 
-      const totalDieselCost = dieselConsumedValue && dieselPriceValue ? dieselConsumedValue * dieselPriceValue : null;
+      const totalDieselCost =
+        dieselConsumedValue && dieselPriceValue
+          ? dieselConsumedValue * dieselPriceValue
+          : null;
       const totalExpense = totalDieselCost; // Total expense equals diesel cost
-      const kmPerLiter = kilometers && dieselConsumedValue && dieselConsumedValue > 0 ? kilometers / dieselConsumedValue : null;
+      const kmPerLiter =
+        kilometers && dieselConsumedValue && dieselConsumedValue > 0
+          ? kilometers / dieselConsumedValue
+          : null;
 
       // Update delivery order
       const { error } = await supabase
-        .from('delivery_orders')
+        .from("delivery_orders")
         .update({
-          status: 'DELIVERED',
+          status: "DELIVERED",
           delivered_at: new Date().toISOString(),
           time_in: new Date().toISOString(),
           receiver_name: receiverName.trim(),
@@ -319,21 +374,21 @@ export default function ProofOfDeliveryScreen() {
           kilometers: kilometers,
           km_per_liter: kmPerLiter,
         })
-        .eq('id', id);
+        .eq("id", id);
 
       if (error) throw error;
 
       // Navigate to success screen
       router.replace({
-        pathname: '/delivery/success',
+        pathname: "/delivery/success",
         params: {
           orderNumber: orderNumber,
           receiverName: receiverName.trim(),
         },
       });
     } catch (error: any) {
-      console.error('Error completing delivery:', error);
-      Alert.alert('Error', error.message || 'Failed to complete delivery');
+      console.error("Error completing delivery:", error);
+      Alert.alert("Error", error.message || "Failed to complete delivery");
     } finally {
       setLoading(false);
     }
@@ -343,14 +398,14 @@ export default function ProofOfDeliveryScreen() {
     <YStack flex={1} backgroundColor="#f9fafb">
       {/* Header */}
       <LinearGradient
-        colors={['#1e5c44', '#2b805c']}
+        colors={["#1e5c44", "#2b805c"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
           paddingTop: 48,
           paddingBottom: 24,
           paddingHorizontal: 20,
-          shadowColor: '#000',
+          shadowColor: "#000",
           shadowOffset: { width: 0, height: 4 },
           shadowOpacity: 0.1,
           shadowRadius: 6,
@@ -364,18 +419,23 @@ export default function ProofOfDeliveryScreen() {
               width: 46,
               height: 46,
               borderRadius: 14,
-              backgroundColor: 'rgba(255,255,255,0.25)',
-              alignItems: 'center',
-              justifyContent: 'center',
+              backgroundColor: "rgba(255,255,255,0.25)",
+              alignItems: "center",
+              justifyContent: "center",
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.3)',
+              borderColor: "rgba(255,255,255,0.3)",
             }}
             activeOpacity={0.7}
           >
             <ArrowLeft size={24} color="white" />
           </TouchableOpacity>
           <YStack flex={1}>
-            <Text fontSize={26} fontWeight="900" color="white" letterSpacing={-0.5}>
+            <Text
+              fontSize={26}
+              fontWeight="900"
+              color="white"
+              letterSpacing={-0.5}
+            >
               Proof of Delivery
             </Text>
             <Text fontSize={15} color="rgba(255,255,255,0.95)" fontWeight="500">
@@ -387,12 +447,16 @@ export default function ProofOfDeliveryScreen() {
 
       {showSignaturePad ? (
         <YStack flex={1} backgroundColor="white">
-          <YStack padding="$4" borderBottomWidth={1} borderBottomColor="#e5e7eb">
+          <YStack
+            padding="$4"
+            borderBottomWidth={1}
+            borderBottomColor="#e5e7eb"
+          >
             <Text fontSize="$5" fontWeight="700" color="#111827">
               Sign Below
             </Text>
             <Text fontSize="$3" color="#6b7280" marginTop="$1">
-              Receiver's signature
+              Receiver&apos;s signature
             </Text>
           </YStack>
           <YStack flex={1}>
@@ -416,7 +480,12 @@ export default function ProofOfDeliveryScreen() {
               `}
             />
           </YStack>
-          <YStack padding="$4" gap="$3" borderTopWidth={1} borderTopColor="#e5e7eb">
+          <YStack
+            padding="$4"
+            gap="$3"
+            borderTopWidth={1}
+            borderTopColor="#e5e7eb"
+          >
             <Button
               backgroundColor={PRIMARY_GREEN}
               onPress={() => signatureRef.current?.readSignature()}
@@ -431,7 +500,14 @@ export default function ProofOfDeliveryScreen() {
                 elevation: 5,
               }}
             >
-              <Text color="white" fontWeight="800" fontSize={17} letterSpacing={-0.3}>Save Signature</Text>
+              <Text
+                color="white"
+                fontWeight="800"
+                fontSize={17}
+                letterSpacing={-0.3}
+              >
+                Save Signature
+              </Text>
             </Button>
             <Button
               variant="outlined"
@@ -440,12 +516,14 @@ export default function ProofOfDeliveryScreen() {
               borderRadius={14}
               pressStyle={{ opacity: 0.8, scale: 0.98 }}
             >
-              <Text fontWeight="700" fontSize={16}>Cancel</Text>
+              <Text fontWeight="700" fontSize={16}>
+                Cancel
+              </Text>
             </Button>
           </YStack>
         </YStack>
       ) : (
-        <ScrollView flex={1}>
+        <ScrollView style={{ flex: 1 }}>
           <YStack padding="$4" gap="$4" paddingBottom="$32">
             {/* Delivery Photo */}
             <YStack
@@ -455,7 +533,7 @@ export default function ProofOfDeliveryScreen() {
               borderWidth={0}
               gap="$3"
               style={{
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.1,
                 shadowRadius: 8,
@@ -472,7 +550,7 @@ export default function ProofOfDeliveryScreen() {
                 <YStack gap="$3">
                   <RNImage
                     source={{ uri: photoUri }}
-                    style={{ width: '100%', height: 200, borderRadius: 8 }}
+                    style={{ width: "100%", height: 200, borderRadius: 8 }}
                     resizeMode="cover"
                   />
                   <Button
@@ -483,7 +561,9 @@ export default function ProofOfDeliveryScreen() {
                     borderRadius="$4"
                     pressStyle={{ opacity: 0.8, scale: 0.98 }}
                   >
-                    <Text fontWeight="700" fontSize="$4">Retake Photo</Text>
+                    <Text fontWeight="700" fontSize="$4">
+                      Retake Photo
+                    </Text>
                   </Button>
                 </YStack>
               ) : (
@@ -495,7 +575,9 @@ export default function ProofOfDeliveryScreen() {
                   borderRadius="$4"
                   pressStyle={{ opacity: 0.8, scale: 0.98 }}
                 >
-                  <Text color="white" fontWeight="700" fontSize="$5">Take Photo</Text>
+                  <Text color="white" fontWeight="700" fontSize="$5">
+                    Take Photo
+                  </Text>
                 </Button>
               )}
             </YStack>
@@ -508,7 +590,7 @@ export default function ProofOfDeliveryScreen() {
               borderWidth={0}
               gap="$3"
               style={{
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.1,
                 shadowRadius: 8,
@@ -525,7 +607,12 @@ export default function ProofOfDeliveryScreen() {
                 <YStack gap="$3">
                   <RNImage
                     source={{ uri: signatureData }}
-                    style={{ width: '100%', height: 150, borderRadius: 8, backgroundColor: '#f9fafb' }}
+                    style={{
+                      width: "100%",
+                      height: 150,
+                      borderRadius: 8,
+                      backgroundColor: "#f9fafb",
+                    }}
                     resizeMode="contain"
                   />
                   <Button
@@ -536,7 +623,9 @@ export default function ProofOfDeliveryScreen() {
                     borderRadius="$4"
                     pressStyle={{ opacity: 0.8, scale: 0.98 }}
                   >
-                    <Text fontWeight="700" fontSize="$4">Recapture Signature</Text>
+                    <Text fontWeight="700" fontSize="$4">
+                      Recapture Signature
+                    </Text>
                   </Button>
                 </YStack>
               ) : (
@@ -548,7 +637,9 @@ export default function ProofOfDeliveryScreen() {
                   borderRadius="$4"
                   pressStyle={{ opacity: 0.8, scale: 0.98 }}
                 >
-                  <Text color="white" fontWeight="700" fontSize="$5">Capture Signature</Text>
+                  <Text color="white" fontWeight="700" fontSize="$5">
+                    Capture Signature
+                  </Text>
                 </Button>
               )}
             </YStack>
@@ -561,7 +652,7 @@ export default function ProofOfDeliveryScreen() {
               borderWidth={0}
               gap="$3"
               style={{
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.1,
                 shadowRadius: 8,
@@ -596,7 +687,7 @@ export default function ProofOfDeliveryScreen() {
               borderWidth={0}
               gap="$3"
               style={{
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.1,
                 shadowRadius: 8,
@@ -612,19 +703,24 @@ export default function ProofOfDeliveryScreen() {
               {gpsCoords ? (
                 <YStack gap="$2">
                   <XStack justifyContent="space-between">
-                    <Text fontSize="$3" color="#6b7280" fontWeight="600">Latitude:</Text>
+                    <Text fontSize="$3" color="#6b7280" fontWeight="600">
+                      Latitude:
+                    </Text>
                     <Text fontSize="$4" fontWeight="700" color="#374151">
                       {gpsCoords.latitude.toFixed(6)}
                     </Text>
                   </XStack>
                   <XStack justifyContent="space-between">
-                    <Text fontSize="$3" color="#6b7280" fontWeight="600">Longitude:</Text>
+                    <Text fontSize="$3" color="#6b7280" fontWeight="600">
+                      Longitude:
+                    </Text>
                     <Text fontSize="$4" fontWeight="700" color="#374151">
                       {gpsCoords.longitude.toFixed(6)}
                     </Text>
                   </XStack>
                   <Text fontSize="$2" color="#10b981" marginTop="$2">
-                    Distance will be automatically calculated from GPS coordinates
+                    Distance will be automatically calculated from GPS
+                    coordinates
                   </Text>
                 </YStack>
               ) : (
@@ -645,7 +741,7 @@ export default function ProofOfDeliveryScreen() {
               borderWidth={0}
               gap="$3"
               style={{
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.1,
                 shadowRadius: 8,
@@ -659,13 +755,14 @@ export default function ProofOfDeliveryScreen() {
                 </Text>
               </XStack>
               <Text fontSize="$3" color="#6b7280" lineHeight={20}>
-                Take a photo of fuel gauge or receipt as proof of diesel consumption
+                Take a photo of fuel gauge or receipt as proof of diesel
+                consumption
               </Text>
               {dieselPhotoUri ? (
                 <YStack gap="$3">
                   <RNImage
                     source={{ uri: dieselPhotoUri }}
-                    style={{ width: '100%', height: 200, borderRadius: 8 }}
+                    style={{ width: "100%", height: 200, borderRadius: 8 }}
                     resizeMode="cover"
                   />
                   <Button
@@ -676,7 +773,9 @@ export default function ProofOfDeliveryScreen() {
                     borderRadius="$4"
                     pressStyle={{ opacity: 0.8, scale: 0.98 }}
                   >
-                    <Text fontWeight="700" fontSize="$4">Retake Diesel Photo</Text>
+                    <Text fontWeight="700" fontSize="$4">
+                      Retake Diesel Photo
+                    </Text>
                   </Button>
                 </YStack>
               ) : (
@@ -688,7 +787,9 @@ export default function ProofOfDeliveryScreen() {
                   borderRadius="$4"
                   pressStyle={{ opacity: 0.8, scale: 0.98 }}
                 >
-                  <Text color="white" fontWeight="700" fontSize="$5">Take Diesel Photo</Text>
+                  <Text color="white" fontWeight="700" fontSize="$5">
+                    Take Diesel Photo
+                  </Text>
                 </Button>
               )}
             </YStack>
@@ -701,14 +802,19 @@ export default function ProofOfDeliveryScreen() {
               borderWidth={0}
               gap="$3"
               style={{
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.1,
                 shadowRadius: 8,
                 elevation: 5,
               }}
             >
-              <Text fontSize="$6" fontWeight="900" color={PRIMARY_GREEN} marginBottom="$2">
+              <Text
+                fontSize="$6"
+                fontWeight="900"
+                color={PRIMARY_GREEN}
+                marginBottom="$2"
+              >
                 Trip & Financial Information
               </Text>
 
@@ -747,7 +853,7 @@ export default function ProofOfDeliveryScreen() {
                   <YStack gap="$3">
                     <RNImage
                       source={{ uri: kmInPhotoUri }}
-                      style={{ width: '100%', height: 180, borderRadius: 8 }}
+                      style={{ width: "100%", height: 180, borderRadius: 8 }}
                       resizeMode="cover"
                     />
                     <Button
@@ -758,7 +864,9 @@ export default function ProofOfDeliveryScreen() {
                       borderRadius="$4"
                       pressStyle={{ opacity: 0.8, scale: 0.98 }}
                     >
-                      <Text fontWeight="700" fontSize="$3">Retake Odometer Photo</Text>
+                      <Text fontWeight="700" fontSize="$3">
+                        Retake Odometer Photo
+                      </Text>
                     </Button>
                   </YStack>
                 ) : (
@@ -770,11 +878,14 @@ export default function ProofOfDeliveryScreen() {
                     borderRadius="$4"
                     pressStyle={{ opacity: 0.8, scale: 0.98 }}
                   >
-                    <Text color="white" fontWeight="700" fontSize="$4">Take Odometer Photo</Text>
+                    <Text color="white" fontWeight="700" fontSize="$4">
+                      Take Odometer Photo
+                    </Text>
                   </Button>
                 )}
                 <Text fontSize="$2" color="#64748b">
-                  Take a clear photo of your vehicle's odometer display upon return
+                  Take a clear photo of your vehicle&apos;s odometer display
+                  upon return
                 </Text>
               </YStack>
 
@@ -823,7 +934,8 @@ export default function ProofOfDeliveryScreen() {
                   paddingHorizontal="$4"
                 />
                 <Text fontSize="$2" color="#64748b">
-                  Total expense will be calculated as: Diesel Consumed × Diesel Price
+                  Total expense will be calculated as: Diesel Consumed × Diesel
+                  Price
                 </Text>
               </YStack>
             </YStack>
@@ -836,7 +948,7 @@ export default function ProofOfDeliveryScreen() {
               borderWidth={0}
               gap="$3"
               style={{
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.1,
                 shadowRadius: 8,
@@ -872,7 +984,7 @@ export default function ProofOfDeliveryScreen() {
               borderWidth={0}
               marginTop="$2"
               style={{
-                shadowColor: '#000',
+                shadowColor: "#000",
                 shadowOffset: { width: 0, height: 3 },
                 shadowOpacity: 0.1,
                 shadowRadius: 8,
@@ -883,7 +995,9 @@ export default function ProofOfDeliveryScreen() {
                 backgroundColor={PRIMARY_GREEN}
                 onPress={handleSubmit}
                 disabled={loading}
-                icon={loading ? undefined : <CheckCircle size={26} color="white" />}
+                icon={
+                  loading ? undefined : <CheckCircle size={26} color="white" />
+                }
                 height={62}
                 borderRadius={16}
                 pressStyle={{ opacity: 0.8, scale: 0.98 }}
@@ -898,7 +1012,14 @@ export default function ProofOfDeliveryScreen() {
                 {loading ? (
                   <Spinner color="white" size="large" />
                 ) : (
-                  <Text color="white" fontWeight="900" fontSize={19} letterSpacing={-0.3}>Complete Delivery</Text>
+                  <Text
+                    color="white"
+                    fontWeight="900"
+                    fontSize={19}
+                    letterSpacing={-0.3}
+                  >
+                    Complete Delivery
+                  </Text>
                 )}
               </Button>
             </YStack>

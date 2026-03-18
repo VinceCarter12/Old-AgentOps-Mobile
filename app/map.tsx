@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, Alert, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { Text, YStack } from 'tamagui';
 import { WebView } from 'react-native-webview';
 import { supabase } from '../lib/supabase';
@@ -36,6 +36,7 @@ export default function MapScreen() {
     fetchUserLocation();
     fetchStores();
     fetchSurveys();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnline]);
 
   const fetchUserLocation = async () => {
@@ -65,7 +66,7 @@ export default function MapScreen() {
         } else {
           setStores([]);
         }
-      } catch (cacheError) {
+      } catch {
         // Silent failure - expected when offline
         setStores([]);
       }
@@ -116,10 +117,10 @@ export default function MapScreen() {
       // Cache stores data
       try {
         await AsyncStorage.setItem('cached_map_stores', JSON.stringify(data || []));
-      } catch (cacheError) {
+      } catch {
         // Silent - caching is optional
       }
-    } catch (error: any) {
+    } catch {
       // Load from cache on error (network issue)
       try {
         const cachedStores = await AsyncStorage.getItem('cached_map_stores');
@@ -129,7 +130,7 @@ export default function MapScreen() {
         } else {
           setStores([]);
         }
-      } catch (cacheError) {
+      } catch {
         // Silent - cache may not exist yet
         setStores([]);
       }
@@ -148,7 +149,7 @@ export default function MapScreen() {
         } else {
           setSurveys([]);
         }
-      } catch (cacheError) {
+      } catch {
         setSurveys([]);
       }
       setLoading(false);
@@ -201,10 +202,10 @@ export default function MapScreen() {
       // Cache surveys data
       try {
         await AsyncStorage.setItem('cached_map_surveys', JSON.stringify(data || []));
-      } catch (cacheError) {
+      } catch {
         // Silent - caching is optional
       }
-    } catch (error: any) {
+    } catch {
       // Load from cache on error (network issue)
       try {
         const cachedSurveys = await AsyncStorage.getItem('cached_map_surveys');
@@ -214,7 +215,7 @@ export default function MapScreen() {
         } else {
           setSurveys([]);
         }
-      } catch (cacheError) {
+      } catch {
         setSurveys([]);
       }
     } finally {

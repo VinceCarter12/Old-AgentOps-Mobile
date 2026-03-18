@@ -1,18 +1,15 @@
 import { useState, useEffect } from 'react';
-import { ScrollView, Image, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { ScrollView, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { YStack, XStack, Text, Theme, Spinner } from 'tamagui';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, Stack } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   PlusCircle,
   Map,
   Bell,
   User,
-  Package,
   CalendarClock,
-  DollarSign,
   Building2,
   Receipt,
   Truck,
@@ -91,7 +88,6 @@ const ActionItem = ({
 
 export default function SurveyorDashboardScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [announcementCount, setAnnouncementCount] = useState<number>(0);
@@ -99,6 +95,7 @@ export default function SurveyorDashboardScreen() {
   useEffect(() => {
     fetchUserProfile();
     subscribeToAnnouncements();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const subscribeToAnnouncements = async () => {
@@ -150,7 +147,7 @@ export default function SurveyorDashboardScreen() {
       if (!user) return;
 
       // Try profiles table first
-      let { data: profile, error: profileError } = await supabase
+      let { data: profile } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', user.id)
@@ -181,14 +178,13 @@ export default function SurveyorDashboardScreen() {
 
   // Get role-specific welcome message
   const getWelcomeMessage = () => {
-    if (!userProfile) return { title: 'Welcome', subtitle: 'Ready for your next task?' };
+    if (!userProfile) return { title: 'Welcome', subtitle: 'Ready for your next task?', role: '' };
 
-    const firstName = userProfile.full_name?.split(' ')[0] || 'User';
     const roleLower = userProfile.role?.toLowerCase() || '';
 
     const roleNames: Record<string, string> = {
       surveyor: 'Surveyor',
-      sales: 'Sales Agent',
+      sales: 'Sales',
       delivery: 'Delivery',
       collector: 'Collector',
       admin: 'Admin',
@@ -205,7 +201,7 @@ export default function SurveyorDashboardScreen() {
     };
 
     return {
-      title: `Welcome, ${firstName}`,
+      title: `Welcome, ${roleName}`,
       subtitle: subtitles[roleLower] || 'Ready for your next task in the field?',
       role: roleLower,
     };
@@ -294,7 +290,7 @@ export default function SurveyorDashboardScreen() {
         >
           <XStack justifyContent="space-between" alignItems="center">
             <YStack gap="$2" flex={1}>
-              <Text color={THEME.bannerText} fontSize="$8" fontWeight="800">
+              <Text color={THEME.bannerText} fontSize="$6" fontWeight="800" numberOfLines={1}>
                 {welcomeMsg.title}
               </Text>
               <Text color={THEME.bannerText} fontSize="$3" style={{ opacity: 0.9 }}>

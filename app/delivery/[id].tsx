@@ -7,16 +7,13 @@ import {
   MapPin,
   Calendar,
   Truck,
-  CheckCircle,
   XCircle,
   Camera,
   AlertCircle,
-  Navigation,
   FileText,
   Phone,
   Map,
   Navigation2,
-  DollarSign,
   Fuel,
   Receipt
 } from '@tamagui/lucide-icons';
@@ -26,7 +23,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../lib/supabase';
 import { format } from 'date-fns';
 import * as Haptics from 'expo-haptics';
-import * as Location from 'expo-location';
 
 const PRIMARY_GREEN = '#2b805c';
 
@@ -71,6 +67,7 @@ export default function DeliveryDetailsScreen() {
 
   useEffect(() => {
     fetchOrderDetails();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const fetchOrderDetails = async () => {
@@ -136,7 +133,7 @@ export default function DeliveryDetailsScreen() {
           Alert.alert('Error', 'Unable to open maps');
         }
       }
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to open navigation');
     }
   };

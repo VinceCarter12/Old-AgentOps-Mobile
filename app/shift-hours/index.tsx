@@ -490,17 +490,26 @@ export default function ShiftHoursScreen() {
     setLoading(true);
     try {
       const nowDate = new Date();
-      const today = nowDate.toISOString().split("T")[0];
 
-      // Format as local time string for database (timestamp without timezone)
-      const year = nowDate.getFullYear();
-      const month = String(nowDate.getMonth() + 1).padStart(2, '0');
-      const day = String(nowDate.getDate()).padStart(2, '0');
-      const hours = String(nowDate.getHours()).padStart(2, '0');
-      const minutes = String(nowDate.getMinutes()).padStart(2, '0');
-      const seconds = String(nowDate.getSeconds()).padStart(2, '0');
+      // Get Philippine time (UTC+8) by adding 8 hours offset to UTC
+      const phTimeString = nowDate.toLocaleString('en-US', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+
+      // Parse the formatted string (e.g., "03/18/2026, 22:02:15")
+      const [datePart, timePart] = phTimeString.split(', ');
+      const [month, day, year] = datePart.split('/');
+      const [hours, minutes, seconds] = timePart.split(':');
       const milliseconds = String(nowDate.getMilliseconds()).padStart(3, '0');
 
+      const today = `${year}-${month}-${day}`;
       const now = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}.${milliseconds}`;
 
       console.log(
@@ -725,17 +734,26 @@ export default function ShiftHoursScreen() {
     setLoading(true);
     try {
       const nowDate = new Date();
-      const today = nowDate.toISOString().split("T")[0];
 
-      // Format as local time string for database (timestamp without timezone)
-      const year = nowDate.getFullYear();
-      const month = String(nowDate.getMonth() + 1).padStart(2, '0');
-      const day = String(nowDate.getDate()).padStart(2, '0');
-      const hours = String(nowDate.getHours()).padStart(2, '0');
-      const minutes = String(nowDate.getMinutes()).padStart(2, '0');
-      const seconds = String(nowDate.getSeconds()).padStart(2, '0');
+      // Get Philippine time (UTC+8) by adding 8 hours offset to UTC
+      const phTimeString = nowDate.toLocaleString('en-US', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+
+      // Parse the formatted string (e.g., "03/18/2026, 22:02:15")
+      const [datePart, timePart] = phTimeString.split(', ');
+      const [month, day, year] = datePart.split('/');
+      const [hours, minutes, seconds] = timePart.split(':');
       const milliseconds = String(nowDate.getMilliseconds()).padStart(3, '0');
 
+      const today = `${year}-${month}-${day}`;
       const now = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}.${milliseconds}`;
 
       // Calculate duration in minutes

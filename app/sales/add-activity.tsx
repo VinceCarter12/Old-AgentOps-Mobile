@@ -38,6 +38,7 @@ export default function AddActivityScreen() {
 
   // Form fields
   const [selectedStore, setSelectedStore] = useState<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [stores, setStores] = useState<any[]>([]);
   const [activityDate, setActivityDate] = useState(new Date());
   const [startTime, setStartTime] = useState(new Date());
@@ -50,6 +51,7 @@ export default function AddActivityScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showStartTimePicker, setShowStartTimePicker] = useState(false);
   const [showEndTimePicker, setShowEndTimePicker] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [showStoreModal, setShowStoreModal] = useState(false);
 
   // Temporary values for pickers (before confirming)

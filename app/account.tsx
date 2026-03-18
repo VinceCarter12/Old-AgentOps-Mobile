@@ -61,6 +61,7 @@ export default function AccountScreen() {
 
   useEffect(() => {
     fetchUserData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnline]);
 
   const fetchUserData = async () => {
@@ -79,7 +80,7 @@ export default function AccountScreen() {
         if (cachedEmail) {
           setEmail(cachedEmail);
         }
-      } catch (cacheError) {
+      } catch {
         // Silent failure - expected when offline
       }
       setLoading(false);
@@ -118,7 +119,7 @@ export default function AccountScreen() {
           if (cachedEmail) {
             setEmail(cachedEmail);
           }
-        } catch (cacheError) {
+        } catch {
           // Silent - cache may not exist yet
         }
       } else if (userData) {
@@ -142,11 +143,11 @@ export default function AccountScreen() {
             "cached_user_email",
             session.user.email || "",
           );
-        } catch (cacheError) {
+        } catch {
           // Silent - caching is optional
         }
       }
-    } catch (error: any) {
+    } catch {
       // Load from cache on error
       try {
         const cachedUser = await AsyncStorage.getItem("cached_user_profile");
@@ -158,7 +159,7 @@ export default function AccountScreen() {
         if (cachedEmail) {
           setEmail(cachedEmail);
         }
-      } catch (cacheError) {
+      } catch {
         // Silent - cache may not exist yet
       }
     } finally {

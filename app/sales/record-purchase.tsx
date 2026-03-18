@@ -21,7 +21,6 @@ import {
   Camera,
   CheckCircle2,
   Calendar,
-  CreditCard,
   Wallet,
   Banknote,
 } from "@tamagui/lucide-icons";
@@ -362,6 +361,7 @@ export default function RecordPurchaseScreen() {
     }
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const selectedTerm = PAYMENT_TERMS_OPTIONS.find(t => t.value === paymentTerms);
   const balance = totalAmount && amountPaid
     ? parseFloat(totalAmount) - parseFloat(amountPaid)

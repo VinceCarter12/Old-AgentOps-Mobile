@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { YStack, XStack, Text, Spinner } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, Receipt, Store, DollarSign, Calendar, Camera, FileText, MapPin, PenTool } from '@tamagui/lucide-icons';
+import { ArrowLeft, Receipt, Store, Calendar, Camera, FileText, MapPin, PenTool } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack } from 'expo-router';
 import { supabase } from '../../lib/supabase';
@@ -48,6 +48,7 @@ export default function CollectionHistoryScreen() {
 
   useEffect(() => {
     fetchCollectorId();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchCollectorId = async () => {
@@ -258,7 +259,7 @@ export default function CollectionHistoryScreen() {
               borderColor="rgba(255, 255, 255, 0.2)"
             >
               <Text color="#FFFFFF" fontSize="$2" opacity={0.9} marginBottom="$1">
-                Today's Total Collections
+                Today&apos;s Total Collections
               </Text>
               <Text color="#FFFFFF" fontSize="$9" fontWeight="900">
                 {formatCurrency(getTodayTotal())}

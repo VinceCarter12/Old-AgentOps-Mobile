@@ -45,6 +45,7 @@ export default function SyncStatusIndicator() {
     return () => {
       offlineSyncService.removeListener(handleStatusChange);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status.isSyncing]);
 
   const handleManualSync = async () => {

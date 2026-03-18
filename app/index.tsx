@@ -6,7 +6,6 @@ import {
   Keyboard,
   ScrollView,
   TextInput,
-  Image,
   Animated,
 } from 'react-native';
 import {
@@ -18,12 +17,10 @@ import {
   Spinner,
 } from 'tamagui';
 import {
-  Rocket,
   Mail,
   Lock,
   Eye,
   EyeOff,
-  Sparkles,
   XCircle
 } from '@tamagui/lucide-icons';
 import { LinearGradient } from 'expo-linear-gradient';

@@ -3,8 +3,7 @@ import { RefreshControl, ScrollView, TouchableOpacity, Alert, StyleSheet, View }
 import { YStack, XStack, Text, Spinner } from 'tamagui';
 import { Truck, Package, Clock, MapPin, Calendar, TrendingUp, CheckCircle2, ArrowLeft } from '@tamagui/lucide-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { Stack } from 'expo-router';
+import { useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../lib/supabase';
 import { format } from 'date-fns';
@@ -46,6 +45,7 @@ export default function DeliveryDashboard() {
 
   useEffect(() => {
     fetchDeliveries();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchDeliveries = async () => {

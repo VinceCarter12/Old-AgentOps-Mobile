@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
-import { ScrollView, TouchableOpacity, Alert, Image as RNImage, Platform, Modal, View } from 'react-native';
-import { YStack, XStack, Text, Input, Spinner, TextArea, Button } from 'tamagui';
+import { useState, useEffect } from 'react';
+import { ScrollView, TouchableOpacity, Alert, Image as RNImage, Modal, View } from 'react-native';
+import { YStack, XStack, Text, Input, Spinner, TextArea } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, Store, DollarSign, Camera, Check, ChevronDown, MapPin, FileText, PenTool, X, WifiOff, Wifi } from '@tamagui/lucide-icons';
+import { ArrowLeft, DollarSign, Camera, Check, MapPin, FileText, PenTool, X, WifiOff } from '@tamagui/lucide-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, Stack, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../../lib/supabase';
@@ -31,13 +31,13 @@ const PAYMENT_METHODS = [
   { label: 'PayMaya', value: 'paymaya' },
 ];
 
-interface Transaction {
-  id: string;
-  total_amount: number;
-  amount_paid: number;
-  balance: number;
-  created_at: string;
-}
+// interface Transaction {
+//   id: string;
+//   total_amount: number;
+//   amount_paid: number;
+//   balance: number;
+//   created_at: string;
+// }
 
 export default function CollectPaymentScreen() {
   const router = useRouter();
@@ -65,6 +65,7 @@ export default function CollectPaymentScreen() {
     });
 
     return () => unsubscribe();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const getCurrentLocation = async () => {
@@ -94,7 +95,7 @@ export default function CollectPaymentScreen() {
       if (status === 'granted') {
         await getCurrentLocation();
       }
-    } catch (error) {
+    } catch {
       console.log('Location permission not granted');
     }
 
@@ -187,6 +188,7 @@ export default function CollectPaymentScreen() {
     }
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const uploadSignature = async (base64Signature: string): Promise<string | null> => {
     try {
       const fileName = `signature-${Date.now()}-${Math.random().toString(36).substring(7)}.png`;
@@ -281,7 +283,7 @@ export default function CollectPaymentScreen() {
   const saveOffline = async () => {
     try {
       // Save collection offline using local file URIs
-      const offlineId = await offlineStorage.saveOfflineCollection({
+      await offlineStorage.saveOfflineCollection({
         store_name: storeName,
         collected_by: collectorId!,
         amount_collected: parseFloat(amountCollected),
@@ -759,7 +761,7 @@ export default function CollectPaymentScreen() {
                           Capture Signature
                         </Text>
                         <Text fontSize="$2" color={THEME.textSecondary}>
-                          Tap to get receiver's signature
+                          Tap to get receiver&apos;s signature
                         </Text>
                       </YStack>
                     </TouchableOpacity>
