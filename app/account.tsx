@@ -101,13 +101,27 @@ export default function AccountScreen() {
 
       setEmail(session.user.email || "");
 
-      const { data: userData, error } = await supabase
-        .from("users")
+      // Try profiles table first (correct table for mobile users)
+      let { data: userData, error } = await supabase
+        .from("profiles")
         .select("*")
-        .eq("email", session.user.email)
+        .eq("id", session.user.id)
         .single();
 
-      if (error) {
+      // Fallback to users table if profiles has no data
+      if (!userData || !userData.role) {
+        const { data: fallbackData } = await supabase
+          .from("users")
+          .select("*")
+          .eq("email", session.user.email)
+          .single();
+
+        if (fallbackData) {
+          userData = fallbackData;
+        }
+      }
+
+      if (error && !userData) {
         // Load from cache on error
         try {
           const cachedUser = await AsyncStorage.getItem("cached_user_profile");
@@ -123,14 +137,15 @@ export default function AccountScreen() {
           // Silent - cache may not exist yet
         }
       } else if (userData) {
-        // Map users table fields to profile format
-        const profileData = {
+        // Map table fields to Profile format (profiles uses full_name/avatar_url, users uses name/avatar)
+        const profileData: Profile = {
           id: userData.id,
-          email: userData.email,
-          full_name: userData.name,
-          role: userData.role.toLowerCase(),
-          avatar_url: userData.avatar,
-          phone_number: null, // users table doesn't have phone_number
+          email: userData.email ?? session.user.email,
+          full_name: userData.full_name ?? userData.name ?? null,
+          role: (userData.role || "").toLowerCase() as Profile["role"],
+          avatar_url: userData.avatar_url ?? userData.avatar ?? null,
+          phone_number: userData.phone_number ?? null,
+          assigned_territory: userData.assigned_territory ?? null,
         };
         setUser(profileData);
         // Cache user data
@@ -544,25 +559,6 @@ export default function AccountScreen() {
               </View>
             </TouchableOpacity>
 
-            {/* App Version */}
-            <Text
-              fontSize={13}
-              color="#94A3B8"
-              textAlign="center"
-              marginTop={32}
-              fontWeight="500"
-            >
-              AgentOps Mobile v1.0.0
-            </Text>
-            <Text
-              fontSize={12}
-              color="#CBD5E1"
-              textAlign="center"
-              marginTop={4}
-              marginBottom={insets.bottom + 20}
-            >
-              © 2025 AgentOps. All rights reserved.
-            </Text>
           </View>
         </ScrollView>
       </View>

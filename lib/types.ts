@@ -11,6 +11,8 @@ export interface Profile {
   full_name: string | null;
   assigned_territory: string | null;
   phone_number: string | null;
+  email?: string | null;
+  avatar_url?: string | null;
 }
 
 // Store

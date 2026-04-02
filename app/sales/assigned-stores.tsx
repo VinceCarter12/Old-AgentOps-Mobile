@@ -95,19 +95,6 @@ export default function AssignedStoresScreen() {
         return;
       }
 
-      const { data: userData, error: userError } = await supabase
-        .from("users")
-        .select("id, email, name")
-        .eq("email", session.user.email)
-        .single();
-
-      if (userError) throw userError;
-      if (!userData) {
-        setLoading(false);
-        setRefreshing(false);
-        return;
-      }
-
       const { data, error } = await supabase
         .from("surveys")
         .select(
@@ -122,7 +109,7 @@ export default function AssignedStoresScreen() {
           assigned_to_name
         `,
         )
-        .eq("assigned_to_id", userData.id)
+        .eq("assigned_to_id", session.user.id)
         .order("assigned_at", { ascending: false });
 
       if (error) throw error;
@@ -135,7 +122,7 @@ export default function AssignedStoresScreen() {
       const { data: visitLogs } = await supabase
         .from("visit_logs")
         .select("store_id")
-        .eq("user_id", userData.id)
+        .eq("user_id", session.user.id)
         .gte("timestamp", today.toISOString());
 
       const visitedStoreIds = new Set(
