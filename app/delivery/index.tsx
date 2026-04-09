@@ -84,7 +84,7 @@ export default function DeliveryDashboard() {
 
       if (error) throw error;
 
-      const ordersData = (data as any[]) || [];
+      const ordersData = ((data as any[]) || []).filter((o: any) => o.store !== null && o.store !== undefined);
       setOrders(ordersData);
 
       // Calculate stats

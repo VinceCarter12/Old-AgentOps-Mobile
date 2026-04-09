@@ -63,10 +63,14 @@ export default function CollectionHistoryScreen() {
     setLoading(true);
     try {
       // Get the user's integer ID from users table
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData?.user?.email) {
+        throw new Error('User not authenticated');
+      }
       const { data: userData, error: userError } = await supabase
         .from('users')
         .select('id')
-        .eq('email', (await supabase.auth.getUser()).data.user?.email)
+        .eq('email', authData.user.email)
         .single();
 
       if (userError || !userData) {

@@ -84,13 +84,18 @@ export default function LoginScreen() {
 
   useEffect(() => {
     // Check if user is already logged in
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        router.replace('/dashboard');
-      } else {
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        if (session) {
+          router.replace('/dashboard');
+        } else {
+          setInitializing(false);
+        }
+      })
+      .catch((err) => {
+        console.error('Session check failed:', err);
         setInitializing(false);
-      }
-    });
+      });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {

@@ -154,7 +154,6 @@ export default function ShiftHoursScreen() {
 
       // STEP 1: Load user ID from cache
       const cachedUserId = await AsyncStorage.getItem("cached_user_id");
-      const today = new Date().toISOString().split("T")[0];
 
       let userIntId: string | null = cachedUserId;
 
@@ -217,12 +216,6 @@ export default function ShiftHoursScreen() {
           if (cachedUserId && cachedUserId !== null) {
             setUserId(cachedUserId);
             userIntId = cachedUserId;
-            const cachedAttendance = await AsyncStorage.getItem(
-              `attendance_${today}`,
-            );
-            if (cachedAttendance) {
-              setTodayAttendance(JSON.parse(cachedAttendance));
-            }
           }
         }
       } else {
@@ -231,12 +224,6 @@ export default function ShiftHoursScreen() {
         if (cachedUserId && cachedUserId !== null) {
           setUserId(cachedUserId);
           userIntId = cachedUserId;
-          const cachedAttendance = await AsyncStorage.getItem(
-            `attendance_${today}`,
-          );
-          if (cachedAttendance) {
-            setTodayAttendance(JSON.parse(cachedAttendance));
-          }
         }
       }
 
@@ -364,16 +351,17 @@ export default function ShiftHoursScreen() {
       const cachedSummary = await AsyncStorage.getItem(`attendance_summary_${today}`);
 
       if (cachedSessions) {
-        const sessions = JSON.parse(cachedSessions);
-        setTodaySessions(sessions);
-
-        // Find current active session (no clock_out_time)
-        const activeSession = sessions.find((s: AttendanceSession) => !s.clock_out_time);
-        setCurrentSession(activeSession || null);
+        try {
+          const sessions = JSON.parse(cachedSessions);
+          setTodaySessions(sessions);
+          // Find current active session (no clock_out_time)
+          const activeSession = sessions.find((s: AttendanceSession) => !s.clock_out_time);
+          setCurrentSession(activeSession || null);
+        } catch { /* corrupted cache — skip */ }
       }
 
       if (cachedSummary) {
-        setTodaySummary(JSON.parse(cachedSummary));
+        try { setTodaySummary(JSON.parse(cachedSummary)); } catch { /* corrupted cache */ }
       }
 
       // Check network connectivity before attempting online query
@@ -521,8 +509,11 @@ export default function ShiftHoursScreen() {
         userId,
       );
 
+      const parsedUserId = parseInt(userId);
+      if (isNaN(parsedUserId)) throw new Error('Invalid user ID — please log in again');
+
       const sessionRecord: Partial<AttendanceSession> = {
-        user_id: parseInt(userId),
+        user_id: parsedUserId,
         work_date: today,
         clock_in_time: now,
         clock_in_lat: location?.lat,
@@ -563,7 +554,7 @@ export default function ShiftHoursScreen() {
         );
 
         // Start GPS tracking even if offline
-        const gpsStarted = await startGPSTracking(parseInt(userId), 0);
+        const gpsStarted = await startGPSTracking(parsedUserId, 0);
         if (!gpsStarted) {
           Alert.alert(
             "Warning",
@@ -582,7 +573,7 @@ export default function ShiftHoursScreen() {
         );
 
         // Update or create summary
-        await updateAttendanceSummary(parseInt(userId), today);
+        await updateAttendanceSummary(parsedUserId, today);
 
         // Start GPS tracking with actual session ID
         const sessionId = data.id;
@@ -592,7 +583,7 @@ export default function ShiftHoursScreen() {
           "Session ID:",
           sessionId,
         );
-        const gpsStarted = await startGPSTracking(parseInt(userId), sessionId);
+        const gpsStarted = await startGPSTracking(parsedUserId, sessionId);
 
         // Start auto clock-out monitoring at 5:30 PM
         const autoClockOutTimer = startAutoClockOutMonitoring(userId);
@@ -845,7 +836,10 @@ export default function ShiftHoursScreen() {
           );
 
           // Update summary
-          await updateAttendanceSummary(parseInt(userId), today);
+          const parsedId = parseInt(userId);
+          if (!isNaN(parsedId)) {
+            await updateAttendanceSummary(parsedId, today);
+          }
 
           // Stop GPS tracking
           await stopGPSTracking();
@@ -1329,7 +1323,7 @@ export default function ShiftHoursScreen() {
         )}
 
         {/* Biometric Info Card */}
-        {biometricAvailable && !isClockedOut && (
+        {biometricAvailable && !hasCompletedAllSessions && (
           <Card
             backgroundColor="rgba(88,163,117,0.1)"
             borderColor={THEME.primary}

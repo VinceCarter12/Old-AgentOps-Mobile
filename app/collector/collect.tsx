@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ScrollView, TouchableOpacity, Alert, Image as RNImage, Modal, View } from 'react-native';
 import { YStack, XStack, Text, Input, Spinner, TextArea } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -55,6 +55,15 @@ export default function CollectPaymentScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [collectorId, setCollectorId] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
+  // Legacy transaction-selection state (kept to avoid undefined errors; transactions always empty)
+  const [transactions] = useState<any[]>([]);
+  const [selectedTransactionId, setSelectedTransactionId] = useState<string | null>(null);
+  const [amountPaid, setAmountPaid] = useState('');
+  const [distanceFromStore] = useState<number | null>(null);
+  const [receiverName, setReceiverName] = useState('');
+  const [signatureData, setSignatureData] = useState<string | null>(null);
+  const [showSignatureModal, setShowSignatureModal] = useState(false);
+  const signatureRef = useRef<any>(null);
 
   useEffect(() => {
     fetchInitialData();

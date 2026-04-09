@@ -16,6 +16,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   Alert,
+  Dimensions,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -65,6 +66,8 @@ const ACTIVITY_TYPES = [
   { value: "STORE_VISIT", label: "Store Visit" },
   { value: "OTHER", label: "Other" },
 ];
+
+const SCREEN_HEIGHT = Dimensions.get("window").height;
 
 export default function RecordActivityScreen() {
   const router = useRouter();
@@ -336,6 +339,7 @@ export default function RecordActivityScreen() {
         gps_longitude: currentLocation?.coords.longitude || null,
         client_name: clientName || null,
         client_contact: clientContact || null,
+        activity_date: new Date().toISOString(),
         updated_at: timestamp,
       });
 
@@ -844,9 +848,18 @@ export default function RecordActivityScreen() {
           >
             <TouchableOpacity
               activeOpacity={1}
+              style={{ width: "100%" }}
               onPress={(e) => e.stopPropagation()}
             >
               <YStack style={styles.pickerModal}>
+                <YStack alignItems="center" paddingBottom={8}>
+                  <YStack
+                    width={40}
+                    height={4}
+                    backgroundColor="#CBD5E1"
+                    borderRadius={2}
+                  />
+                </YStack>
                 <YStack style={styles.pickerHeader}>
                   <Text
                     fontSize="$6"
@@ -863,7 +876,7 @@ export default function RecordActivityScreen() {
                     Choose which store this activity is for
                   </Text>
                 </YStack>
-                <ScrollView style={{ maxHeight: 500 }}>
+                <ScrollView style={{ flex: 1 }}>
                   {assignedStores.length === 0 ? (
                     <YStack padding="$6" alignItems="center">
                       <Text
@@ -996,8 +1009,9 @@ const styles = StyleSheet.create({
     backgroundColor: "white",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: "80%",
-    paddingTop: 20,
+    height: SCREEN_HEIGHT * 0.75,
+    paddingTop: 12,
+    paddingBottom: 16,
   },
   pickerHeader: {
     paddingHorizontal: 20,

@@ -97,16 +97,18 @@ export default function SalesHomeScreen() {
 
       if (error) throw error;
 
-      const transformedData = (data || []).map((assignment: any) => {
-        const todayVisit = assignment.today_visit?.find(
-          (visit: any) => visit.visit_date === today
-        );
+      const transformedData = (data || [])
+        .filter((assignment: any) => assignment.store !== null && assignment.store !== undefined)
+        .map((assignment: any) => {
+          const todayVisit = assignment.today_visit?.find(
+            (visit: any) => visit.visit_date === today
+          );
 
-        return {
-          ...assignment,
-          today_visit: todayVisit || null,
-        };
-      });
+          return {
+            ...assignment,
+            today_visit: todayVisit || null,
+          };
+        });
 
       setAssignments(transformedData);
     } catch (error: any) {
@@ -125,6 +127,7 @@ export default function SalesHomeScreen() {
   }, []);
 
   const handleStorePress = (assignment: AssignedStore) => {
+    if (!assignment.store) return;
     router.push({
       pathname: '/sales/visit',
       params: {
@@ -147,6 +150,17 @@ export default function SalesHomeScreen() {
       return { text: 'Visited Today', color: '#2b805c', bgColor: '#dcfce7', icon: CheckCircle };
     }
     return { text: 'In Progress', color: '#2b805c', bgColor: '#dcfce7', icon: Package };
+  };
+
+  const getCategoryInfo = (category: StoreCategory) => {
+    switch (category) {
+      case 'PROSPECT':
+        return { label: 'Prospects', icon: Users, color: '#3b82f6', bgColor: '#dbeafe' };
+      case 'NEW':
+        return { label: 'New', icon: TrendingUp, color: '#10b981', bgColor: '#d1fae5' };
+      case 'EXISTING':
+        return { label: 'Existing', icon: Building2, color: '#8b5cf6', bgColor: '#ede9fe' };
+    }
   };
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -302,17 +316,6 @@ export default function SalesHomeScreen() {
       </YStack>
     );
   }
-
-  const getCategoryInfo = (category: StoreCategory) => {
-    switch (category) {
-      case 'PROSPECT':
-        return { label: 'Prospects', icon: Users, color: '#3b82f6', bgColor: '#dbeafe' };
-      case 'NEW':
-        return { label: 'New', icon: TrendingUp, color: '#10b981', bgColor: '#d1fae5' };
-      case 'EXISTING':
-        return { label: 'Existing', icon: Building2, color: '#8b5cf6', bgColor: '#ede9fe' };
-    }
-  };
 
   return (
     <YStack flex={1} backgroundColor="#f8fafc" position="relative">

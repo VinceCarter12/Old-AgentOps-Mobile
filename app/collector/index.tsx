@@ -10,9 +10,7 @@ import SyncStatusIndicator from '../../components/SyncStatusIndicator';
 
 const THEME = {
   primary: '#58a375',
-  gradientStart: '#1a1817',
   gradientMiddle: '#2d4a3e',
-  gradientEnd: '#58a375',
   background: '#F8FAFC',
   cardBg: '#FFFFFF',
   textPrimary: '#0F172A',
@@ -49,20 +47,20 @@ export default function CollectorStoresScreen() {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       setCollectorId(user.id);
-      fetchAssignedStores(user.id);
+      fetchAssignedStores();
     }
   };
 
-  const fetchAssignedStores = async (userId: string) => {
+  const fetchAssignedStores = async () => {
     setLoading(true);
     try {
-      console.log('Fetching collection orders for user:', userId);
-
       // Get the user's integer ID from users table
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData?.user?.email) throw new Error('User not authenticated');
       const { data: userData, error: userError } = await supabase
         .from('users')
         .select('id')
-        .eq('email', (await supabase.auth.getUser()).data.user?.email)
+        .eq('email', authData.user.email)
         .single();
 
       if (userError || !userData) {
@@ -114,13 +112,14 @@ export default function CollectorStoresScreen() {
       const storeMap = new Map<string, any>();
 
       ordersData.forEach(order => {
+        const survey = Array.isArray(order.survey) ? order.survey[0] : order.survey;
         const storeKey = order.survey_id?.toString() || order.store_name;
         if (!storeMap.has(storeKey)) {
           storeMap.set(storeKey, {
             id: order.survey_id || order.id,
-            store_name: order.survey?.store_name || order.store_name,
-            address: order.survey?.address || 'N/A',
-            contact_person: order.survey?.contact_person || null,
+            store_name: survey?.store_name || order.store_name,
+            address: survey?.address || 'N/A',
+            contact_person: survey?.contact_person || null,
             total_balance: 0,
             last_collection_date: order.collector_assigned_at,
             transaction_count: 0,
@@ -158,7 +157,7 @@ export default function CollectorStoresScreen() {
   const onRefresh = () => {
     if (collectorId) {
       setRefreshing(true);
-      fetchAssignedStores(collectorId);
+      fetchAssignedStores();
     }
   };
 

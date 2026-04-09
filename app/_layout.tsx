@@ -8,6 +8,7 @@ import { initializePushNotifications } from '../lib/pushNotifications';
 import { useVersionCheck } from '../hooks/useVersionCheck';
 import { ForceUpdateModal } from '../components/ForceUpdateModal';
 import { OptionalUpdateBanner } from '../components/OptionalUpdateBanner';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 export default function RootLayout() {
   console.log('RootLayout: Rendering');
@@ -56,7 +57,9 @@ export default function RootLayout() {
             />
           )}
 
-          <Stack screenOptions={{ headerShown: false }} />
+          <ErrorBoundary>
+            <Stack screenOptions={{ headerShown: false }} />
+          </ErrorBoundary>
 
           {/* Force update modal (blocks app if update is required) */}
           {showForcedUpdate && updateStatus && (
