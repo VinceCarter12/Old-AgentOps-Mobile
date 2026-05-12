@@ -562,15 +562,10 @@ export default function ShiftHoursScreen() {
           );
         }
       } else {
-        setCurrentSession(data);
-        setTodaySessions([...todaySessions, data]);
         setIsOnline(true);
 
-        // Update cache
-        await AsyncStorage.setItem(
-          `attendance_sessions_${today}`,
-          JSON.stringify([...todaySessions, data]),
-        );
+        // Refresh attendance data from server
+        await loadTodayAttendance(userId);
 
         // Update or create summary
         await updateAttendanceSummary(parsedUserId, today);
@@ -790,12 +785,10 @@ export default function ShiftHoursScreen() {
       };
 
       if (currentSession?.id) {
-        const { data, error } = await supabase
+        const { error } = await supabase
           .from("attendance_sessions")
           .update(updateData)
-          .eq("id", currentSession.id)
-          .select()
-          .single();
+          .eq("id", currentSession.id);
 
         if (error) {
           console.error("Clock out error:", error);
@@ -820,20 +813,10 @@ export default function ShiftHoursScreen() {
             "Clocked out successfully! GPS tracking stopped. Will sync when online.",
           );
         } else {
-          setCurrentSession(null);
           setIsOnline(true);
 
-          // Update sessions list
-          const updatedSessions = todaySessions.map((s) =>
-            s.id === data.id ? data : s,
-          );
-          setTodaySessions(updatedSessions);
-
-          // Update cache
-          await AsyncStorage.setItem(
-            `attendance_sessions_${today}`,
-            JSON.stringify(updatedSessions),
-          );
+          // Stop GPS tracking
+          await stopGPSTracking();
 
           // Update summary
           const parsedId = parseInt(userId);
@@ -841,8 +824,9 @@ export default function ShiftHoursScreen() {
             await updateAttendanceSummary(parsedId, today);
           }
 
-          // Stop GPS tracking
-          await stopGPSTracking();
+          // Refresh attendance data from server
+          await loadTodayAttendance(userId);
+
           Alert.alert(
             "Success",
             "Clocked out successfully! GPS tracking stopped.",

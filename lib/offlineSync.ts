@@ -53,6 +53,7 @@ export interface PendingSurvey {
   remarks: string | null;
   store_photo_base64: string | null;
   is_platinum_client: boolean;
+  customer_status?: string | null;
   sync_status: 'pending' | 'syncing' | 'failed' | 'synced';
   error_message?: string;
 }
@@ -128,6 +129,7 @@ class OfflineSyncService {
           remarks TEXT,
           store_photo_base64 TEXT,
           is_platinum_client INTEGER NOT NULL DEFAULT 0,
+          customer_status TEXT,
           sync_status TEXT DEFAULT 'pending',
           error_message TEXT
         );
@@ -144,7 +146,7 @@ class OfflineSyncService {
       );
 
       const currentVersion = schemaVersion[0]?.value || '0';
-      const targetVersion = '2'; // Increment when schema changes
+      const targetVersion = '4'; // Increment when schema changes
 
       if (currentVersion !== targetVersion) {
         console.log(`Migrating database from v${currentVersion} to v${targetVersion}`);
@@ -175,6 +177,7 @@ class OfflineSyncService {
             remarks TEXT,
             store_photo_base64 TEXT,
             is_platinum_client INTEGER NOT NULL DEFAULT 0,
+            customer_status TEXT,
             sync_status TEXT DEFAULT 'pending',
             error_message TEXT
           );
@@ -279,7 +282,7 @@ class OfflineSyncService {
   async queueSalesVisit(visit: Omit<PendingSalesVisit, 'id' | 'type' | 'sync_status'>): Promise<string> {
     if (!this.db) throw new Error('Database not initialized');
 
-    const id = `visit_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const id = `visit_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 
     await this.db.runAsync(
       `INSERT INTO pending_visits (
@@ -313,22 +316,23 @@ class OfflineSyncService {
   async queueSurvey(survey: Omit<PendingSurvey, 'id' | 'type' | 'sync_status'>): Promise<string> {
     if (!this.db) throw new Error('Database not initialized');
 
-    const id = `survey_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const id = `survey_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 
     await this.db.runAsync(
       `INSERT INTO pending_surveys (
         id, timestamp, surveyor_id, surveyor_name, store_name, owner_name, address,
         address_line1, address_line2, address_line3, city, province, landmark,
         gps_latitude, gps_longitude, contact_person, contact_number, current_supplier,
-        remarks, store_photo_base64, is_platinum_client
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        remarks, store_photo_base64, is_platinum_client, customer_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id, survey.timestamp, survey.surveyor_id, survey.surveyor_name, survey.store_name,
         survey.owner_name, survey.address, survey.address_line1, survey.address_line2,
         survey.address_line3, survey.city, survey.province, survey.landmark,
         survey.gps_latitude, survey.gps_longitude, survey.contact_person,
         survey.contact_number, survey.current_supplier, survey.remarks,
-        survey.store_photo_base64, survey.is_platinum_client ? 1 : 0
+        survey.store_photo_base64, survey.is_platinum_client ? 1 : 0,
+        survey.customer_status || 'PROSPECT'
       ]
     );
 
@@ -353,7 +357,7 @@ class OfflineSyncService {
       bytes[i] = binaryString.charCodeAt(i);
     }
 
-    const fileName = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`;
+    const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 11)}.jpg`;
     const bucket = type === 'survey' ? 'survey-photos' : 'store-photos';
     const filePath = type === 'visit' ? `sales_visits/${fileName}` : fileName;
 
@@ -441,7 +445,9 @@ class OfflineSyncService {
         remarks: survey.remarks,
         store_photo_url: photoUrl,
         is_platinum_client: survey.is_platinum_client,
+        customer_status: survey.customer_status || 'PROSPECT',
         captured_at: new Date(survey.timestamp).toISOString(),
+        updated_at: new Date().toISOString(),
       });
 
     if (error) throw error;

@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "AgentOps Mobile",
+    "name": "Oracle",
     "slug": "oracle-petroleum-corporation",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/logo.png",
+    "icon": "./assets/icons/app-icon-white.png",
     "scheme": "agentops",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -26,8 +26,8 @@
       "package": "com.agentops.mobile",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
-        "foregroundImage": "./assets/images/logo.png"
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/icons/app-icon-white.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,

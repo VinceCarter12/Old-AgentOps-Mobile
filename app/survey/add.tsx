@@ -23,6 +23,7 @@ import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../lib/supabase';
 import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
 import { offlineSyncService } from '../../lib/offlineSync';
 import {
   MapPin,
@@ -364,9 +365,8 @@ export default function AddSurveyScreen() {
 
   const validatePhoneNumber = (phone: string): boolean => {
     if (!phone.trim()) return true; // Optional field
-    // Philippine phone number format: 09XXXXXXXXX or +639XXXXXXXXX
-    const phoneRegex = /^(\+639|09)\d{9}$/;
-    return phoneRegex.test(phone.replace(/[\s-]/g, ''));
+    const phoneRegex = /^09\d{9}$/;
+    return phoneRegex.test(phone);
   };
 
   const validateForm = (): boolean => {
@@ -416,6 +416,20 @@ export default function AddSurveyScreen() {
     }
 
     return true;
+  };
+
+  const getPHTimestamp = (): string => {
+    const now = new Date();
+    const ph = now.toLocaleString('en-US', {
+      timeZone: 'Asia/Manila',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false,
+    });
+    const [datePart, timePart] = ph.split(', ');
+    const [month, day, year] = datePart.split('/');
+    const ms = String(now.getMilliseconds()).padStart(3, '0');
+    return `${year}-${month}-${day}T${timePart}.${ms}+08:00`;
   };
 
   const handleSubmit = async () => {
@@ -496,7 +510,9 @@ export default function AddSurveyScreen() {
         is_platinum_client: isPlatinum,
         surveyor_id: userData.id,
         surveyor_name: userData.name,
-        captured_at: new Date().toISOString(),
+        captured_at: getPHTimestamp(),
+        updated_at: getPHTimestamp(),
+        customer_status: 'PROSPECT',
       };
 
       if (isOnline) {
@@ -564,8 +580,7 @@ export default function AddSurveyScreen() {
             remarks: payload.remarks,
             is_platinum_client: payload.is_platinum_client,
             store_photo_base64: imageBase64 || null,
-            customer_type: 'PROSPECT',
-            status: 'PENDING',
+            customer_status: 'PROSPECT',
           });
 
           Alert.alert(
@@ -702,15 +717,17 @@ export default function AddSurveyScreen() {
                   Contact Number *
                 </Text>
                 <Input
-                  placeholder="Phone number"
+                  placeholder="09XXXXXXXXX"
                   value={contactNumber}
                   onChangeText={(text) => {
-                    setContactNumber(text);
+                    const digits = text.replace(/\D/g, '').slice(0, 11);
+                    setContactNumber(digits);
                     if (errors.contactNumber) {
                       setErrors({ ...errors, contactNumber: '' });
                     }
                   }}
                   keyboardType="phone-pad"
+                  maxLength={11}
                   size="$6"
                   fontSize="$6"
                   height={60}

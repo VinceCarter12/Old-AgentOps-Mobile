@@ -121,6 +121,23 @@ export default function AccountScreen() {
         }
       }
 
+      // Third fallback: use auth user_metadata (always set by admin panel at creation)
+      if (!userData || (!userData.full_name && !userData.name)) {
+        const meta = session.user.user_metadata;
+        if (meta?.name || meta?.role) {
+          userData = {
+            id: session.user.id,
+            email: session.user.email,
+            full_name: meta.name ?? null,
+            name: meta.name ?? null,
+            role: meta.role ?? null,
+            avatar_url: null,
+            phone_number: null,
+            assigned_territory: null,
+          };
+        }
+      }
+
       if (error && !userData) {
         // Load from cache on error
         try {
@@ -365,7 +382,7 @@ export default function AccountScreen() {
               numberOfLines={2}
               style={{ maxWidth: "90%" }}
             >
-              {user?.full_name ? toTitleCase(user.full_name) : "Loading..."}
+              {user?.full_name ? toTitleCase(user.full_name) : "Unknown"}
             </Text>
 
             {user?.role && (

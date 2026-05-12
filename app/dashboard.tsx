@@ -166,6 +166,20 @@ export default function SurveyorDashboardScreen() {
         }
       }
 
+      // Third fallback: use auth user_metadata (always set by admin panel at creation)
+      if (!profile || (!profile.role && !profile.full_name && !profile.name)) {
+        const meta = user.user_metadata;
+        if (meta?.name || meta?.role) {
+          profile = {
+            id: user.id,
+            email: user.email,
+            full_name: meta.name ?? null,
+            name: meta.name ?? null,
+            role: meta.role ?? null,
+          };
+        }
+      }
+
       console.log('User profile loaded:', profile);
       console.log('User role:', profile?.role);
       setUserProfile(profile);
