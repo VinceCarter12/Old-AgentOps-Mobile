@@ -54,6 +54,8 @@ export interface PendingSurvey {
   store_photo_base64: string | null;
   is_platinum_client: boolean;
   customer_status?: string | null;
+  assigned_to_id?: number | null;
+  assigned_to_name?: string | null;
   sync_status: 'pending' | 'syncing' | 'failed' | 'synced';
   error_message?: string;
 }
@@ -130,6 +132,8 @@ class OfflineSyncService {
           store_photo_base64 TEXT,
           is_platinum_client INTEGER NOT NULL DEFAULT 0,
           customer_status TEXT,
+          assigned_to_id INTEGER,
+          assigned_to_name TEXT,
           sync_status TEXT DEFAULT 'pending',
           error_message TEXT
         );
@@ -146,7 +150,7 @@ class OfflineSyncService {
       );
 
       const currentVersion = schemaVersion[0]?.value || '0';
-      const targetVersion = '4'; // Increment when schema changes
+      const targetVersion = '5'; // Increment when schema changes
 
       if (currentVersion !== targetVersion) {
         console.log(`Migrating database from v${currentVersion} to v${targetVersion}`);
@@ -178,6 +182,8 @@ class OfflineSyncService {
             store_photo_base64 TEXT,
             is_platinum_client INTEGER NOT NULL DEFAULT 0,
             customer_status TEXT,
+            assigned_to_id INTEGER,
+            assigned_to_name TEXT,
             sync_status TEXT DEFAULT 'pending',
             error_message TEXT
           );
@@ -323,8 +329,9 @@ class OfflineSyncService {
         id, timestamp, surveyor_id, surveyor_name, store_name, owner_name, address,
         address_line1, address_line2, address_line3, city, province, landmark,
         gps_latitude, gps_longitude, contact_person, contact_number, current_supplier,
-        remarks, store_photo_base64, is_platinum_client, customer_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        remarks, store_photo_base64, is_platinum_client, customer_status,
+        assigned_to_id, assigned_to_name
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id, survey.timestamp, survey.surveyor_id, survey.surveyor_name, survey.store_name,
         survey.owner_name, survey.address, survey.address_line1, survey.address_line2,
@@ -332,7 +339,8 @@ class OfflineSyncService {
         survey.gps_latitude, survey.gps_longitude, survey.contact_person,
         survey.contact_number, survey.current_supplier, survey.remarks,
         survey.store_photo_base64, survey.is_platinum_client ? 1 : 0,
-        survey.customer_status || 'PROSPECT'
+        survey.customer_status || 'PROSPECT',
+        survey.assigned_to_id ?? null, survey.assigned_to_name ?? null
       ]
     );
 
@@ -446,6 +454,9 @@ class OfflineSyncService {
         store_photo_url: photoUrl,
         is_platinum_client: survey.is_platinum_client,
         customer_status: survey.customer_status || 'PROSPECT',
+        assigned_to_id: survey.assigned_to_id ?? null,
+        assigned_to_name: survey.assigned_to_name ?? null,
+        assigned_at: new Date(survey.timestamp).toISOString(),
         captured_at: new Date(survey.timestamp).toISOString(),
         updated_at: new Date().toISOString(),
       });

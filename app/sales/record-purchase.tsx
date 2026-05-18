@@ -75,6 +75,7 @@ export default function RecordPurchaseScreen() {
   const [amountPaid, setAmountPaid] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState(address || "");
   const [contactPerson, setContactPerson] = useState("");
+  const [contactNumberInput, setContactNumberInput] = useState(contactNumber || "");
   const [proofImage, setProofImage] = useState<string | null>(null);
   const [location, setLocation] = useState<{
     latitude: number;
@@ -86,11 +87,10 @@ export default function RecordPurchaseScreen() {
   const [loadingLocation, setLoadingLocation] = useState(true);
 
   useEffect(() => {
-    requestPermissions();
-    getLocation();
+    requestPermissionsAndLocation();
   }, []);
 
-  const requestPermissions = async () => {
+  const requestPermissionsAndLocation = async () => {
     const { status: cameraStatus } =
       await ImagePicker.requestCameraPermissionsAsync();
     const { status: mediaStatus } =
@@ -107,7 +107,12 @@ export default function RecordPurchaseScreen() {
         "Permissions Required",
         "Please grant camera, media library, and location permissions to record purchases."
       );
+      setLoadingLocation(false);
+      return;
     }
+
+    // Only get location after permission is confirmed granted
+    await getLocation();
   };
 
   const getLocation = async () => {
@@ -311,7 +316,7 @@ export default function RecordPurchaseScreen() {
         .from("orders")
         .insert({
           order_number: orderNumber,
-          survey_id: parseInt(surveyId as string),
+          survey_id: surveyId,
           sales_agent_id: userData.id,
           store_name: surveyData.store_name,
           products: products.trim(),
@@ -321,7 +326,7 @@ export default function RecordPurchaseScreen() {
           balance: orderBalance,
           delivery_address: deliveryAddress.trim(),
           contact_person: contactPerson.trim() || null,
-          contact_number: contactNumber || surveyData.contact_number,
+          contact_number: contactNumberInput.trim() || contactNumber || surveyData.contact_number,
           proof_image_url: proofImageUrl,
           gps_latitude: location!.latitude,
           gps_longitude: location!.longitude,
@@ -361,8 +366,6 @@ export default function RecordPurchaseScreen() {
     }
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const selectedTerm = PAYMENT_TERMS_OPTIONS.find(t => t.value === paymentTerms);
   const balance = totalAmount && amountPaid
     ? parseFloat(totalAmount) - parseFloat(amountPaid)
     : totalAmount ? parseFloat(totalAmount) : 0;
@@ -611,6 +614,23 @@ export default function RecordPurchaseScreen() {
                   onChangeText={setDeliveryAddress}
                   multiline
                   numberOfLines={2}
+                  placeholderTextColor={THEME.text.tertiary}
+                />
+              </YStack>
+
+              {/* Contact Number */}
+              <YStack marginBottom="$3">
+                <Text fontSize="$3" fontWeight="600" color={THEME.text.secondary} marginBottom="$2">
+                  Contact Number *
+                </Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="09XXXXXXXXX"
+                  value={contactNumberInput}
+                  onChangeText={(text) => {
+                    setContactNumberInput(text.replace(/\D/g, "").slice(0, 11));
+                  }}
+                  keyboardType="phone-pad"
                   placeholderTextColor={THEME.text.tertiary}
                 />
               </YStack>

@@ -460,7 +460,7 @@ export default function AddSurveyScreen() {
         const { data } = await supabase
           .from('users')
           .select('id, name')
-          .eq('email', session.user.email)
+          .ilike('email', session.user.email)
           .single();
 
         userData = data;
@@ -513,6 +513,9 @@ export default function AddSurveyScreen() {
         captured_at: getPHTimestamp(),
         updated_at: getPHTimestamp(),
         customer_status: 'PROSPECT',
+        assigned_to_id: userData.id,
+        assigned_to_name: userData.name,
+        assigned_at: getPHTimestamp(),
       };
 
       if (isOnline) {
@@ -581,6 +584,8 @@ export default function AddSurveyScreen() {
             is_platinum_client: payload.is_platinum_client,
             store_photo_base64: imageBase64 || null,
             customer_status: 'PROSPECT',
+            assigned_to_id: userData.id,
+            assigned_to_name: userData.name,
           });
 
           Alert.alert(

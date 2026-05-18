@@ -95,7 +95,20 @@ export default function AssignedStoresScreen() {
         return;
       }
 
-      const { data, error } = await supabase
+      console.log('[AssignedStores] email:', session.user.email);
+      console.log('[AssignedStores] metadata:', session.user.user_metadata);
+
+      // Get integer user ID from public.users (assigned_to_id is an integer, not a UUID)
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id, name')
+        .ilike('email', session.user.email)
+        .single();
+
+      console.log('[AssignedStores] userData:', userData, 'userError:', userError?.message);
+
+      // Build the surveys query — prefer integer ID match, fall back to name match
+      let surveysQuery = supabase
         .from("surveys")
         .select(
           `
@@ -109,8 +122,25 @@ export default function AssignedStoresScreen() {
           assigned_to_name
         `,
         )
-        .eq("assigned_to_id", session.user.id)
         .order("assigned_at", { ascending: false });
+
+      if (userData?.id) {
+        console.log('[AssignedStores] querying by assigned_to_id:', userData.id);
+        surveysQuery = surveysQuery.eq("assigned_to_id", userData.id);
+      } else {
+        // Fallback: match by name from auth metadata
+        const metaName = session.user.user_metadata?.name;
+        console.log('[AssignedStores] fallback query by name:', metaName);
+        if (!metaName) {
+          setLoading(false);
+          setRefreshing(false);
+          return;
+        }
+        surveysQuery = surveysQuery.eq("assigned_to_name", metaName);
+      }
+
+      const { data, error } = await surveysQuery;
+      console.log('[AssignedStores] surveys result:', data?.length, 'rows, error:', error?.message);
 
       if (error) throw error;
 
@@ -119,11 +149,13 @@ export default function AssignedStoresScreen() {
       today.setHours(0, 0, 0, 0);
 
       // Fetch today's visit logs for this user
-      const { data: visitLogs } = await supabase
-        .from("visit_logs")
-        .select("store_id")
-        .eq("user_id", session.user.id)
-        .gte("timestamp", today.toISOString());
+      const { data: visitLogs } = userData?.id
+        ? await supabase
+            .from("visit_logs")
+            .select("store_id")
+            .eq("user_id", userData.id)
+            .gte("timestamp", today.toISOString())
+        : { data: null };
 
       const visitedStoreIds = new Set(
         visitLogs?.map((v: any) => v.store_id.toString()) || [],
