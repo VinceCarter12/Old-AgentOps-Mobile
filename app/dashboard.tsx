@@ -146,21 +146,27 @@ export default function SurveyorDashboardScreen() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // Try profiles table first
+      // Always fetch from users table first — this has the integer id and name
+      // needed for offline survey/sales-visit attribution
+      const { data: userData } = await supabase
+        .from('users')
+        .select('*')
+        .eq('email', user.email)
+        .single();
+
+      if (userData) {
+        await AsyncStorage.setItem('cached_user_info', JSON.stringify({ id: userData.id, name: userData.name }));
+      }
+
+      // Try profiles table for role info
       let { data: profile } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', user.id)
         .single();
 
-      // If profiles table fails or doesn't have role, try users table
+      // Prefer users table data (has role + name from our app's users table)
       if (!profile || !profile.role) {
-        const { data: userData } = await supabase
-          .from('users')
-          .select('*')
-          .eq('email', user.email)
-          .single();
-
         if (userData) {
           profile = userData;
         }

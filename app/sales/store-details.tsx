@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowLeft,
   MapPin,
+  ShoppingCart,
   User,
   Calendar,
   TrendingUp,
@@ -178,6 +179,19 @@ export default function StoreDetailsScreen() {
     });
   };
 
+  const handleRecordPurchase = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push({
+      pathname: '/sales/record-purchase',
+      params: {
+        surveyId: params.surveyId,
+        storeName: store?.store_name || '',
+        contactNumber: store?.contact_number || '',
+        address: store?.address || '',
+      },
+    });
+  };
+
 
   if (loading) {
     return (
@@ -231,34 +245,61 @@ export default function StoreDetailsScreen() {
             </YStack>
           </XStack>
 
-          {/* Status Badge */}
-          <XStack
-            backgroundColor="rgba(255, 255, 255, 0.15)"
-            borderRadius="$4"
-            padding="$3"
-            borderWidth={1}
-            borderColor="rgba(255, 255, 255, 0.2)"
-            alignItems="center"
-            gap="$3"
-          >
-            <YStack
-              backgroundColor={statusInfo.color}
-              width={48}
-              height={48}
-              borderRadius={24}
-              justifyContent="center"
+          {/* Status Badge + Record Purchase */}
+          <XStack gap="$3" alignItems="stretch">
+            <XStack
+              flex={1}
+              backgroundColor="rgba(255, 255, 255, 0.15)"
+              borderRadius="$4"
+              padding="$3"
+              borderWidth={1}
+              borderColor="rgba(255, 255, 255, 0.2)"
               alignItems="center"
+              gap="$3"
             >
-              <StatusIcon size={24} color="white" />
-            </YStack>
-            <YStack flex={1}>
-              <Text color="#FFFFFF" fontSize="$2" opacity={0.9}>
-                Customer Status
-              </Text>
-              <Text color="#FFFFFF" fontSize="$6" fontWeight="800">
-                {statusInfo.label}
-              </Text>
-            </YStack>
+              <YStack
+                backgroundColor={statusInfo.color}
+                width={48}
+                height={48}
+                borderRadius={24}
+                justifyContent="center"
+                alignItems="center"
+              >
+                <StatusIcon size={24} color="white" />
+              </YStack>
+              <YStack flex={1}>
+                <Text color="#FFFFFF" fontSize="$2" opacity={0.9}>
+                  Customer Status
+                </Text>
+                <Text color="#FFFFFF" fontSize="$6" fontWeight="800">
+                  {statusInfo.label}
+                </Text>
+              </YStack>
+            </XStack>
+
+            <TouchableOpacity
+              onPress={handleRecordPurchase}
+              activeOpacity={0.85}
+              style={{ alignSelf: 'stretch' }}
+            >
+              <YStack
+                flex={1}
+                backgroundColor="rgba(255,255,255,0.18)"
+                borderRadius="$4"
+                borderWidth={1}
+                borderColor="rgba(255,255,255,0.3)"
+                paddingHorizontal="$3"
+                alignItems="center"
+                justifyContent="center"
+                gap="$1"
+                minWidth={72}
+              >
+                <ShoppingCart size={22} color="#FFFFFF" />
+                <Text color="#FFFFFF" fontSize="$1" fontWeight="700" textAlign="center">
+                  Record{'\n'}Purchase
+                </Text>
+              </YStack>
+            </TouchableOpacity>
           </XStack>
         </LinearGradient>
 

@@ -6,7 +6,6 @@ import {
   ChevronRight,
   MapPin,
   Phone,
-  ShoppingCart,
   Store,
 } from "@tamagui/lucide-icons";
 import * as Haptics from "expo-haptics";
@@ -102,7 +101,7 @@ export default function AssignedStoresScreen() {
       const { data: userData, error: userError } = await supabase
         .from('users')
         .select('id, name')
-        .ilike('email', session.user.email)
+        .ilike('email', session.user.email ?? '')
         .single();
 
       console.log('[AssignedStores] userData:', userData, 'userError:', userError?.message);
@@ -235,19 +234,6 @@ export default function AssignedStoresScreen() {
     });
   };
 
-  const handleRecordPurchase = (store: AssignedStore, e: any) => {
-    e.stopPropagation();
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push({
-      pathname: "/sales/record-purchase",
-      params: {
-        surveyId: store.survey_id,
-        storeName: store.store_name,
-        contactNumber: store.contact_number,
-        address: store.address,
-      },
-    });
-  };
 
   if (loading) {
     return (
@@ -446,16 +432,6 @@ export default function AssignedStoresScreen() {
                       </XStack>
                     </YStack>
 
-                    {/* Action Button */}
-                    <TouchableOpacity
-                      onPress={(e) => handleRecordPurchase(store, e)}
-                      style={styles.actionButton}
-                    >
-                      <ShoppingCart size={16} color="#FFFFFF" />
-                      <Text fontSize="$3" fontWeight="700" color="#FFFFFF">
-                        Record Purchase
-                      </Text>
-                    </TouchableOpacity>
                   </YStack>
                 </TouchableOpacity>
               ))}
@@ -497,15 +473,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 2,
     elevation: 1,
-  },
-  actionButton: {
-    backgroundColor: THEME.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
   },
 });

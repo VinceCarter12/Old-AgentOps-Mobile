@@ -199,6 +199,7 @@ export default function AddSurveyScreen() {
     offlineSyncService.initialize();
     requestPermissions();
     checkNetworkStatus();
+    handleCaptureGPS();
 
     // Subscribe to network status changes
     const unsubscribe = NetInfo.addEventListener(state => {
@@ -207,6 +208,7 @@ export default function AddSurveyScreen() {
     });
 
     return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const checkNetworkStatus = async () => {
@@ -438,6 +440,7 @@ export default function AddSurveyScreen() {
     if (!validateForm()) return;
 
     setLoading(true);
+    let submitSucceeded = false;
 
     try {
       const netInfo = await NetInfo.fetch();
@@ -460,7 +463,7 @@ export default function AddSurveyScreen() {
         const { data } = await supabase
           .from('users')
           .select('id, name')
-          .ilike('email', session.user.email)
+          .ilike('email', session.user.email ?? '')
           .single();
 
         userData = data;
@@ -553,6 +556,7 @@ export default function AddSurveyScreen() {
           throw insertError;
         }
 
+        submitSucceeded = true;
         Alert.alert('Success', 'Survey submitted successfully! Admin will review it.', [
           {
             text: 'OK',
@@ -588,6 +592,7 @@ export default function AddSurveyScreen() {
             assigned_to_name: userData.name,
           });
 
+          submitSucceeded = true;
           Alert.alert(
             'Saved Offline',
             'Survey stored locally and will auto-sync when you regain internet.',
@@ -605,7 +610,9 @@ export default function AddSurveyScreen() {
       console.error('Submission Error:', error);
       Alert.alert('Error', error.message || 'Failed to submit survey. Please try again.');
     } finally {
-      setLoading(false);
+      if (!submitSucceeded) {
+        setLoading(false);
+      }
     }
   };
 

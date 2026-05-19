@@ -468,14 +468,18 @@ class OfflineSyncService {
   async syncPendingItems(): Promise<void> {
     if (!this.db || this.isSyncing) return;
 
+    // Claim the lock immediately before any await — prevents race condition
+    // where two concurrent callers both pass the guard before either sets the flag
+    this.isSyncing = true;
+    this.notifyStatusChange();
+
     const online = await this.isOnline();
     if (!online) {
       console.log('Device offline, skipping sync');
+      this.isSyncing = false;
+      this.notifyStatusChange();
       return;
     }
-
-    this.isSyncing = true;
-    this.notifyStatusChange();
 
     try {
       // Get pending visits
