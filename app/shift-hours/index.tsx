@@ -68,6 +68,7 @@ interface AttendanceSession {
   duration_minutes?: number;
   auto_clocked_out?: boolean;
   updated_at?: string;
+  is_offline?: boolean;
 }
 
 interface AttendanceSummary {
@@ -121,14 +122,17 @@ export default function ShiftHoursScreen() {
     const unsubscribe = NetInfo.addEventListener((state) => {
       const isOnlineNow = state.isConnected ?? false;
 
-      // If we just came back online and have queued GPS points, sync them
-      if (!lastOnlineState && isOnlineNow && gpsQueueSize > 0) {
-        console.log("🌐 Internet restored! Auto-syncing GPS points...");
-        forceSyncNow().then((success) => {
-          if (success) {
-            console.log("✅ Auto-sync completed");
-          }
+      // When coming back online: sync pending attendance then GPS points
+      if (!lastOnlineState && isOnlineNow) {
+        AsyncStorage.getItem("cached_user_id").then((cachedUid) => {
+          if (cachedUid) syncPendingAttendance(cachedUid);
         });
+        if (gpsQueueSize > 0) {
+          console.log("🌐 Internet restored! Auto-syncing GPS points...");
+          forceSyncNow().then((success) => {
+            if (success) console.log("✅ GPS auto-sync completed");
+          });
+        }
       }
 
       setLastOnlineState(isOnlineNow);
@@ -196,6 +200,9 @@ export default function ShiftHoursScreen() {
               setUserId(newUserId);
               await AsyncStorage.setItem("cached_user_id", newUserId);
               setIsOnline(true);
+
+              // Sync any pending offline attendance before loading fresh state
+              await syncPendingAttendance(newUserId);
 
               // Load fresh attendance data
               await loadTodayAttendance(newUserId);
@@ -344,7 +351,14 @@ export default function ShiftHoursScreen() {
 
   const loadTodayAttendance = async (uid: string) => {
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const phDateString = new Date().toLocaleString('en-US', {
+      timeZone: 'Asia/Manila',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const [phMonth, phDay, phYear] = phDateString.split('/');
+    const today = `${phYear}-${phMonth}-${phDay}`;
 
       // Always try to load from cache first
       const cachedSessions = await AsyncStorage.getItem(`attendance_sessions_${today}`);
@@ -354,9 +368,9 @@ export default function ShiftHoursScreen() {
         try {
           const sessions = JSON.parse(cachedSessions);
           setTodaySessions(sessions);
-          // Find current active session (no clock_out_time)
-          const activeSession = sessions.find((s: AttendanceSession) => !s.clock_out_time);
-          setCurrentSession(activeSession || null);
+          // Use the most recent active session (sessions ordered ASC, so last = newest)
+          const activeSessions = sessions.filter((s: AttendanceSession) => !s.clock_out_time);
+          setCurrentSession(activeSessions.length > 0 ? activeSessions[activeSessions.length - 1] : null);
         } catch { /* corrupted cache — skip */ }
       }
 
@@ -387,18 +401,28 @@ export default function ShiftHoursScreen() {
           console.error("Error loading sessions:", sessionsError);
           setIsOnline(false);
         } else if (sessionsData) {
-          setTodaySessions(sessionsData);
           setIsOnline(true);
 
-          // Find current active session
-          const activeSession = sessionsData.find((s) => !s.clock_out_time);
-          setCurrentSession(activeSession || null);
-
-          // Cache sessions
-          await AsyncStorage.setItem(
-            `attendance_sessions_${today}`,
-            JSON.stringify(sessionsData),
-          );
+          // If there's an unsynced offline clock-in, merge it with server data
+          // so it isn't silently discarded by this server fetch.
+          const pendingClockInRaw = await AsyncStorage.getItem(`pending_clock_in_${uid}`);
+          if (pendingClockInRaw) {
+            try {
+              const pendingSession: AttendanceSession = JSON.parse(pendingClockInRaw);
+              const mergedSessions = [...sessionsData, pendingSession];
+              setTodaySessions(mergedSessions);
+              setCurrentSession(pendingSession);
+            } catch { /* corrupted pending entry — ignore */ }
+          } else {
+            setTodaySessions(sessionsData);
+            const activeSessions = sessionsData.filter((s) => !s.clock_out_time);
+            setCurrentSession(activeSessions.length > 0 ? activeSessions[activeSessions.length - 1] : null);
+            // Cache sessions only when there's no pending offline session
+            await AsyncStorage.setItem(
+              `attendance_sessions_${today}`,
+              JSON.stringify(sessionsData),
+            );
+          }
         }
 
         // Load summary
@@ -429,6 +453,85 @@ export default function ShiftHoursScreen() {
       console.error("Load attendance error:", error);
       setIsOnline(false);
     }
+  };
+
+  const syncPendingAttendance = async (uid: string): Promise<void> => {
+    const pendingClockInRaw = await AsyncStorage.getItem(`pending_clock_in_${uid}`);
+    const pendingClockOutRaw = await AsyncStorage.getItem(`pending_clock_out_${uid}`);
+    if (!pendingClockInRaw && !pendingClockOutRaw) return;
+
+    console.log('🔄 Syncing pending offline attendance...');
+    let realSessionId: number | null = null;
+
+    if (pendingClockInRaw) {
+      try {
+        const { id: fakeId, is_offline, ...insertData } = JSON.parse(pendingClockInRaw);
+
+        const { data, error } = await supabase
+          .from('attendance_sessions')
+          .insert([insertData])
+          .select()
+          .single();
+
+        if (error) {
+          console.error('❌ Failed to sync pending clock-in:', error);
+          // Keep pending state — retry next time we come online
+          return;
+        }
+
+        realSessionId = data.id;
+        await AsyncStorage.removeItem(`pending_clock_in_${uid}`);
+        console.log('✅ Pending clock-in synced, real ID:', realSessionId);
+
+        // Replace the fake-ID entry in cache with the real session
+        const phDateString = new Date().toLocaleString('en-US', {
+          timeZone: 'Asia/Manila',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        });
+        const [m, d, y] = phDateString.split('/');
+        const cacheKey = `attendance_sessions_${y}-${m}-${d}`;
+        const cached = await AsyncStorage.getItem(cacheKey);
+        if (cached) {
+          const sessions = JSON.parse(cached);
+          const updated = sessions.map((s: AttendanceSession) =>
+            s.id === fakeId ? data : s,
+          );
+          await AsyncStorage.setItem(cacheKey, JSON.stringify(updated));
+        }
+      } catch (err) {
+        console.error('Error syncing pending clock-in:', err);
+        return;
+      }
+    }
+
+    if (pendingClockOutRaw) {
+      try {
+        const { session_id, is_session_offline, ...updateData } = JSON.parse(pendingClockOutRaw);
+        // If the session was also offline, use the real ID we just synced above
+        const idToUpdate = is_session_offline && realSessionId ? realSessionId : session_id;
+
+        if (idToUpdate) {
+          const { error } = await supabase
+            .from('attendance_sessions')
+            .update(updateData)
+            .eq('id', idToUpdate);
+
+          if (error) {
+            console.error('❌ Failed to sync pending clock-out:', error);
+          } else {
+            await AsyncStorage.removeItem(`pending_clock_out_${uid}`);
+            console.log('✅ Pending clock-out synced');
+          }
+        }
+      } catch (err) {
+        console.error('Error syncing pending clock-out:', err);
+      }
+    }
+
+    // Reload fresh state from server now that pending items are synced
+    await loadTodayAttendance(uid);
   };
 
   const authenticateUser = async (): Promise<boolean> => {
@@ -535,22 +638,22 @@ export default function ShiftHoursScreen() {
       );
 
       if (error) {
-        console.error("❌ Clock in error:", error);
-        console.error("Error details:", JSON.stringify(error, null, 2));
-        console.error("Error code:", error.code);
-        console.error("Error message:", error.message);
+        console.error("❌ Clock in error (saving offline):", error);
 
-        const tempSession = { ...sessionRecord, id: Date.now() } as AttendanceSession;
-        await AsyncStorage.setItem(
-          `pending_session_${Date.now()}`,
-          JSON.stringify(tempSession),
-        );
+        const tempSession: AttendanceSession = {
+          ...sessionRecord,
+          id: Date.now(),
+          is_offline: true,
+        } as AttendanceSession;
+        await AsyncStorage.setItem(`pending_clock_in_${userId}`, JSON.stringify(tempSession));
+        const updatedSessions = [...todaySessions, tempSession];
         setCurrentSession(tempSession);
-        setTodaySessions([...todaySessions, tempSession]);
+        setTodaySessions(updatedSessions);
+        await AsyncStorage.setItem(`attendance_sessions_${today}`, JSON.stringify(updatedSessions));
         setIsOnline(false);
         Alert.alert(
-          "Error",
-          `Failed to clock in: ${error.message}. Please check your database permissions.`,
+          "Saved Offline",
+          "Attendance saved locally. It will sync automatically when you reconnect.",
         );
 
         // Start GPS tracking even if offline
@@ -563,9 +666,22 @@ export default function ShiftHoursScreen() {
         }
       } else {
         setIsOnline(true);
+        setCurrentSession(data as AttendanceSession);
+
+        // Write new session into cache BEFORE loadTodayAttendance reads it,
+        // so the stale cache doesn't reset currentSession back to null
+        const updatedSessions = [...todaySessions, data as AttendanceSession];
+        await AsyncStorage.setItem(
+          `attendance_sessions_${today}`,
+          JSON.stringify(updatedSessions),
+        );
 
         // Refresh attendance data from server
         await loadTodayAttendance(userId);
+
+        // Re-assert: if loadTodayAttendance cleared currentSession (stale DB/RLS),
+        // restore it from the INSERT response we know is valid
+        setCurrentSession((prev) => prev ?? (data as AttendanceSession));
 
         // Update or create summary
         await updateAttendanceSummary(parsedUserId, today);
@@ -785,35 +901,89 @@ export default function ShiftHoursScreen() {
       };
 
       if (currentSession?.id) {
+        // If clocked in while offline the session has a fake Date.now() ID which
+        // overflows PostgreSQL's INTEGER column. Skip the DB call and queue directly.
+        if (currentSession.is_offline) {
+          await AsyncStorage.setItem(
+            `pending_clock_out_${userId}`,
+            JSON.stringify({
+              session_id: currentSession.id,
+              is_session_offline: true,
+              ...updateData,
+            }),
+          );
+          setCurrentSession(null);
+          setIsOnline(false);
+
+          const updatedSession = { ...currentSession, ...updateData };
+          const updatedSessions = todaySessions.map((s) =>
+            s.id === currentSession.id ? updatedSession : s,
+          );
+          setTodaySessions(updatedSessions);
+          await AsyncStorage.setItem(`attendance_sessions_${today}`, JSON.stringify(updatedSessions));
+
+          await stopGPSTracking();
+          Alert.alert(
+            "Saved Offline",
+            "Clocked out locally. Will sync automatically when you reconnect.",
+          );
+        } else {
         const { error } = await supabase
           .from("attendance_sessions")
           .update(updateData)
           .eq("id", currentSession.id);
 
+        // Close any other stray active sessions for this user (handles duplicates
+        // created by previous clock-in spam before that bug was fixed)
+        const parsedUserIdForCleanup = parseInt(userId);
+        if (!isNaN(parsedUserIdForCleanup)) {
+          await supabase
+            .from("attendance_sessions")
+            .update({ clock_out_time: updateData.clock_out_time })
+            .eq("user_id", parsedUserIdForCleanup)
+            .is("clock_out_time", null);
+        }
+
         if (error) {
-          console.error("Clock out error:", error);
-          const updatedSession = { ...currentSession, ...updateData };
+          console.error("Clock out error (saving offline):", error);
           await AsyncStorage.setItem(
-            `pending_clock_out_${currentSession.id}`,
-            JSON.stringify(updatedSession),
+            `pending_clock_out_${userId}`,
+            JSON.stringify({
+              session_id: currentSession.id,
+              is_session_offline: false,
+              ...updateData,
+            }),
           );
           setCurrentSession(null);
           setIsOnline(false);
 
-          // Update sessions list
+          const updatedSession = { ...currentSession, ...updateData };
           const updatedSessions = todaySessions.map((s) =>
             s.id === currentSession.id ? updatedSession : s,
           );
           setTodaySessions(updatedSessions);
+          await AsyncStorage.setItem(`attendance_sessions_${today}`, JSON.stringify(updatedSessions));
 
-          // Stop GPS tracking
           await stopGPSTracking();
           Alert.alert(
-            "Success (Offline)",
-            "Clocked out successfully! GPS tracking stopped. Will sync when online.",
+            "Saved Offline",
+            "Clocked out locally. Will sync automatically when you reconnect.",
           );
         } else {
           setIsOnline(true);
+
+          // Immediately clear active session — don't wait for loadTodayAttendance
+          setCurrentSession(null);
+
+          // Write completed session into cache so loadTodayAttendance reads fresh data
+          const completedSession = { ...currentSession, ...updateData };
+          const updatedSessions = todaySessions.map((s) =>
+            s.id === currentSession.id ? completedSession : s,
+          );
+          await AsyncStorage.setItem(
+            `attendance_sessions_${today}`,
+            JSON.stringify(updatedSessions),
+          );
 
           // Stop GPS tracking
           await stopGPSTracking();
@@ -832,6 +1002,7 @@ export default function ShiftHoursScreen() {
             "Clocked out successfully! GPS tracking stopped.",
           );
         }
+        } // closes else (online path)
       }
     } catch (error) {
       console.error("Clock out error:", error);
@@ -1153,9 +1324,9 @@ export default function ShiftHoursScreen() {
                     {(() => {
                       if (!todaySessions.length) return "--:--";
 
-                      // Show first session's clock in time
-                      const firstSession = todaySessions[0];
-                      const timeStr = firstSession.clock_in_time;
+                      // Show most recent session's clock-in (active or completed)
+                      const sessionToShow = currentSession ?? todaySessions[todaySessions.length - 1];
+                      const timeStr = sessionToShow.clock_in_time;
                       let clockInDate;
 
                       if (timeStr.includes('T') || timeStr.includes('Z')) {

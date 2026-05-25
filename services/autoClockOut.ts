@@ -19,8 +19,23 @@ interface AutoClockOutResult {
 export async function checkAndAutoClockOut(userId: string): Promise<AutoClockOutResult> {
   try {
     const now = new Date();
-    const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-    const today = now.toISOString().split('T')[0];
+
+    // Use Philippine timezone (Asia/Manila, UTC+8) for all date/time computations
+    const phDateTimeString = now.toLocaleString('en-US', {
+      timeZone: 'Asia/Manila',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    const [datePart, timePart] = phDateTimeString.split(', ');
+    const [phMonth, phDay, phYear] = datePart.split('/');
+    const [phHours, phMinutes] = timePart.split(':');
+    const today = `${phYear}-${phMonth}-${phDay}`;
+    const currentTime = `${phHours}:${phMinutes}`;
 
     console.log('🕐 Checking auto clock-out...', { currentTime, autoClockOutTime: AUTO_CLOCK_OUT_TIME });
 
@@ -39,16 +54,15 @@ export async function checkAndAutoClockOut(userId: string): Promise<AutoClockOut
 
     // Check if user has an active attendance record (clocked in but not clocked out)
     const { data: attendanceRecords, error: fetchError } = await supabase
-      .from('attendance')
+      .from('attendance_sessions')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', parseInt(userId))
       .eq('work_date', today)
       .is('clock_out_time', null)
       .single();
 
     if (fetchError || !attendanceRecords) {
       console.log('ℹ️ No active attendance record - user already clocked out or never clocked in');
-      // Mark as checked so we don't keep checking
       await AsyncStorage.setItem(AUTO_CLOCK_OUT_CHECK_KEY, today);
       return { clockedOut: false, reason: 'none' };
     }
@@ -75,23 +89,32 @@ export async function checkAndAutoClockOut(userId: string): Promise<AutoClockOut
       console.error('❌ Error getting location for auto clock-out:', locError);
     }
 
-    // Perform auto clock-out
-    const clockOutTime = new Date();
-    clockOutTime.setHours(17, 30, 0, 0); // Set to exactly 5:30 PM
+    // PH local time string matching the format used throughout the rest of the app
+    const clockOutTime = `${phYear}-${phMonth}-${phDay} 17:30:00.000`;
 
     const { error: updateError } = await supabase
-      .from('attendance')
+      .from('attendance_sessions')
       .update({
-        clock_out_time: clockOutTime.toISOString(),
+        clock_out_time: clockOutTime,
         clock_out_lat: clockOutLat,
         clock_out_long: clockOutLong,
-        auto_clocked_out: true, // Flag to indicate this was automatic
       })
       .eq('id', attendanceRecords.id);
 
     if (updateError) {
       console.error('❌ Error updating attendance for auto clock-out:', updateError);
       return { clockedOut: false, reason: 'none' };
+    }
+
+    // Update AsyncStorage cache so loadTodayAttendance reads the completed session
+    const cacheKey = `attendance_sessions_${today}`;
+    const cached = await AsyncStorage.getItem(cacheKey);
+    if (cached) {
+      const sessions = JSON.parse(cached);
+      const updated = sessions.map((s: any) =>
+        s.id === attendanceRecords.id ? { ...s, clock_out_time: clockOutTime } : s,
+      );
+      await AsyncStorage.setItem(cacheKey, JSON.stringify(updated));
     }
 
     // Stop GPS tracking
@@ -105,7 +128,7 @@ export async function checkAndAutoClockOut(userId: string): Promise<AutoClockOut
     return {
       clockedOut: true,
       reason: 'auto',
-      timestamp: clockOutTime.toISOString(),
+      timestamp: clockOutTime,
       location: clockOutLat && clockOutLong ? { lat: clockOutLat, lng: clockOutLong } : undefined,
     };
   } catch (error) {
@@ -148,26 +171,4 @@ export function stopAutoClockOutMonitoring(interval: NodeJS.Timeout): void {
 export async function resetAutoClockOutCheck(): Promise<void> {
   await AsyncStorage.removeItem(AUTO_CLOCK_OUT_CHECK_KEY);
   console.log('🔄 Auto clock-out check reset');
-}
-
-/**
- * Check if attendance was auto-clocked out
- */
-export async function wasAutoClockOut(attendanceId: number): Promise<boolean> {
-  try {
-    const { data, error } = await supabase
-      .from('attendance')
-      .select('auto_clocked_out')
-      .eq('id', attendanceId)
-      .single();
-
-    if (error || !data) {
-      return false;
-    }
-
-    return data.auto_clocked_out === true;
-  } catch (error) {
-    console.error('Error checking auto clock-out status:', error);
-    return false;
-  }
 }
