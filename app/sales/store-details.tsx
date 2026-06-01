@@ -83,10 +83,10 @@ export default function StoreDetailsScreen() {
   const fetchStoreDetails = async () => {
     setLoading(true);
     try {
-      // Get survey details directly
-      const { data: survey, error } = await supabase
-        .from('surveys')
-        .select(`
+      const today = new Date().toISOString().split('T')[0];
+
+      const [surveyResult, visitResult, activitiesResult] = await Promise.all([
+        supabase.from('surveys').select(`
           store_name,
           address,
           city,
@@ -98,55 +98,32 @@ export default function StoreDetailsScreen() {
           contact_person,
           assigned_at,
           assigned_to_name
-        `)
-        .eq('id', params.surveyId as string)
-        .single();
+        `).eq('id', params.surveyId as string).single(),
 
-      if (error) throw error;
-
-      if (survey) {
-        setStore({
-          ...survey,
-          notes: null,
-        });
-
-        // Check if store was visited today (check visit_logs table)
-        const today = new Date().toISOString().split('T')[0];
-        const { data: visitData } = await supabase
-          .from('visit_logs')
-          .select('id')
+        supabase.from('visit_logs').select('id')
           .eq('store_id', params.surveyId as string)
           .gte('timestamp', `${today}T00:00:00`)
           .lte('timestamp', `${today}T23:59:59`)
-          .limit(1);
+          .limit(1),
 
-        setVisitedToday(!!(visitData && visitData.length > 0));
+        supabase.from('sales_activities').select('*')
+          .eq('survey_id', params.surveyId as string)
+          .order('activity_date', { ascending: false })
+          .limit(5),
+      ]);
 
-        // Fetch recent activities for this store
-        await fetchActivities();
+      if (surveyResult.error) throw surveyResult.error;
+
+      if (surveyResult.data) {
+        setStore({ ...surveyResult.data, notes: null });
       }
+      setVisitedToday(!!(visitResult.data && visitResult.data.length > 0));
+      setRecentActivities(activitiesResult.data || []);
     } catch (error: any) {
       console.error('Error fetching store details:', error);
       Alert.alert('Error', 'Failed to load store details');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchActivities = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('sales_activities')
-        .select('*')
-        .eq('survey_id', params.surveyId as string)
-        .order('activity_date', { ascending: false })
-        .limit(5);
-
-      if (error) throw error;
-
-      setRecentActivities(data || []);
-    } catch (error: any) {
-      console.error('Error fetching activities:', error);
     }
   };
 

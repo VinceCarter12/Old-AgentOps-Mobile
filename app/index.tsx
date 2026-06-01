@@ -118,16 +118,16 @@ export default function LoginScreen() {
     setLoading(true);
     setErrorMsg('');
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (error) {
-      setErrorMsg(error.message);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) setErrorMsg(error.message);
+      // If successful, onAuthStateChange handles redirect
+    } finally {
       setLoading(false);
     }
-    // If successful, the useEffect hook will handle the redirect
   };
 
   // Loading screen while checking authentication

@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { stopGPSTracking } from './gpsTracking';
@@ -137,33 +138,6 @@ export async function checkAndAutoClockOut(userId: string): Promise<AutoClockOut
   }
 }
 
-/**
- * Schedule periodic checks for auto clock-out
- * Should be called when app starts or when user clocks in
- */
-export function startAutoClockOutMonitoring(userId: string): NodeJS.Timeout {
-  console.log('🔄 Starting auto clock-out monitoring...');
-
-  // Check immediately
-  checkAndAutoClockOut(userId);
-
-  // Check every 5 minutes
-  const interval = setInterval(() => {
-    checkAndAutoClockOut(userId);
-  }, 5 * 60 * 1000); // 5 minutes
-
-  return interval;
-}
-
-/**
- * Stop auto clock-out monitoring
- */
-export function stopAutoClockOutMonitoring(interval: NodeJS.Timeout): void {
-  if (interval) {
-    clearInterval(interval);
-    console.log('⏹️ Auto clock-out monitoring stopped');
-  }
-}
 
 /**
  * Reset the auto clock-out check (for testing purposes)
@@ -171,4 +145,53 @@ export function stopAutoClockOutMonitoring(interval: NodeJS.Timeout): void {
 export async function resetAutoClockOutCheck(): Promise<void> {
   await AsyncStorage.removeItem(AUTO_CLOCK_OUT_CHECK_KEY);
   console.log('🔄 Auto clock-out check reset');
+}
+
+const CLOCK_OUT_REMINDER_KEY = 'clock_out_reminder_id';
+
+/**
+ * Schedule a local notification at 5:30 PM today reminding the user to clock out.
+ * Call this when the user clocks in. Safe to call multiple times — cancels any
+ * existing reminder before scheduling a new one.
+ */
+export async function scheduleClockOutReminder(): Promise<void> {
+  await cancelClockOutReminder();
+
+  const now = new Date();
+  const reminderTime = new Date(`${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })}T17:30:00+08:00`);
+
+  if (now >= reminderTime) {
+    console.log('ℹ️ Already past 5:30 PM — no reminder scheduled');
+    return;
+  }
+
+  try {
+    const id = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: '⏰ Time to Clock Out',
+        body: "It's 5:30 PM — don't forget to clock out of your shift.",
+        data: { type: 'clock_out_reminder' },
+        sound: 'default',
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: reminderTime },
+    });
+    await AsyncStorage.setItem(CLOCK_OUT_REMINDER_KEY, id);
+    console.log('🔔 Clock-out reminder scheduled for 5:30 PM');
+  } catch (error) {
+    console.error('Failed to schedule clock-out reminder:', error);
+  }
+}
+
+/**
+ * Cancel the pending clock-out reminder notification (call on clock-out).
+ */
+export async function cancelClockOutReminder(): Promise<void> {
+  const id = await AsyncStorage.getItem(CLOCK_OUT_REMINDER_KEY);
+  if (id) {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(id);
+    } catch { /* already fired or cancelled */ }
+    await AsyncStorage.removeItem(CLOCK_OUT_REMINDER_KEY);
+    console.log('🔕 Clock-out reminder cancelled');
+  }
 }

@@ -138,23 +138,26 @@ export default function AssignedStoresScreen() {
         surveysQuery = surveysQuery.eq("assigned_to_name", metaName);
       }
 
-      const { data, error } = await surveysQuery;
-      console.log('[AssignedStores] surveys result:', data?.length, 'rows, error:', error?.message);
-
-      if (error) throw error;
-
       // Get today's start date
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      // Fetch today's visit logs for this user
-      const { data: visitLogs } = userData?.id
-        ? await supabase
-            .from("visit_logs")
-            .select("store_id")
-            .eq("user_id", userData.id)
-            .gte("timestamp", today.toISOString())
-        : { data: null };
+      // Run surveys + visit logs in parallel
+      const [surveysResult, visitsResult] = await Promise.all([
+        surveysQuery,
+        userData?.id
+          ? supabase.from("visit_logs").select("store_id")
+              .eq("user_id", userData.id)
+              .gte("timestamp", today.toISOString())
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+
+      const { data, error } = surveysResult;
+      console.log('[AssignedStores] surveys result:', data?.length, 'rows, error:', error?.message);
+
+      if (error) throw error;
+
+      const { data: visitLogs } = visitsResult;
 
       const visitedStoreIds = new Set(
         visitLogs?.map((v: any) => v.store_id.toString()) || [],

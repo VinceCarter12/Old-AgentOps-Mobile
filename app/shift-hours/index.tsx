@@ -28,9 +28,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Card, Spinner, Text, XStack, YStack } from "tamagui";
 import { supabase } from "../../lib/supabase";
 import {
-  checkAndAutoClockOut,
-  startAutoClockOutMonitoring,
-  stopAutoClockOutMonitoring,
+  cancelClockOutReminder,
+  scheduleClockOutReminder,
 } from "../../services/autoClockOut";
 import {
   forceSyncNow,
@@ -102,8 +101,6 @@ export default function ShiftHoursScreen() {
   const [gpsQueueSize, setGpsQueueSize] = useState(0);
   const [lastOnlineState, setLastOnlineState] = useState(true);
   const [initializing, setInitializing] = useState(true);
-  const [autoClockOutInterval, setAutoClockOutInterval] =
-    useState<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     initialize();
@@ -144,9 +141,6 @@ export default function ShiftHoursScreen() {
       clearInterval(queueTimer);
       stopPeriodicSync();
       unsubscribe();
-      if (autoClockOutInterval) {
-        stopAutoClockOutMonitoring(autoClockOutInterval);
-      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -162,6 +156,9 @@ export default function ShiftHoursScreen() {
       let userIntId: string | null = cachedUserId;
 
       // STEP 2: Run independent operations in parallel
+      // GPS fires independently — it updates state when ready and does not block initialization
+      getCurrentLocation().catch(() => {});
+
       const [netInfo] = await Promise.all([
         NetInfo.fetch(),
         Promise.all([
@@ -173,9 +170,7 @@ export default function ShiftHoursScreen() {
             return true;
           })
           .catch(() => false),
-        // Start location and permissions in background
         requestPermissions().catch(() => {}),
-        getCurrentLocation().catch(() => {}),
       ]);
 
       const isConnected = netInfo.isConnected;
@@ -207,13 +202,6 @@ export default function ShiftHoursScreen() {
               // Load fresh attendance data
               await loadTodayAttendance(newUserId);
 
-              // Check for auto clock-out at 5:30 PM
-              const autoClockOutResult = await checkAndAutoClockOut(newUserId);
-              if (autoClockOutResult.clockedOut) {
-                console.log("⏰ User was auto-clocked out at 5:30 PM");
-                // Reload attendance to show the updated status
-                await loadTodayAttendance(newUserId);
-              }
             }
           }
         } catch (err) {
@@ -352,100 +340,85 @@ export default function ShiftHoursScreen() {
   const loadTodayAttendance = async (uid: string) => {
     try {
       const phDateString = new Date().toLocaleString('en-US', {
-      timeZone: 'Asia/Manila',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    const [phMonth, phDay, phYear] = phDateString.split('/');
-    const today = `${phYear}-${phMonth}-${phDay}`;
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      });
+      const [phMonth, phDay, phYear] = phDateString.split('/');
+      const today = `${phYear}-${phMonth}-${phDay}`;
 
-      // Always try to load from cache first
-      const cachedSessions = await AsyncStorage.getItem(`attendance_sessions_${today}`);
-      const cachedSummary = await AsyncStorage.getItem(`attendance_summary_${today}`);
+      // Parallel AsyncStorage reads — cache + pending offline session at once
+      const [cachedSessions, cachedSummary, pendingClockInRaw] = await Promise.all([
+        AsyncStorage.getItem(`attendance_sessions_${today}`),
+        AsyncStorage.getItem(`attendance_summary_${today}`),
+        AsyncStorage.getItem(`pending_clock_in_${uid}`),
+      ]);
 
       if (cachedSessions) {
         try {
           const sessions = JSON.parse(cachedSessions);
           setTodaySessions(sessions);
-          // Use the most recent active session (sessions ordered ASC, so last = newest)
           const activeSessions = sessions.filter((s: AttendanceSession) => !s.clock_out_time);
           setCurrentSession(activeSessions.length > 0 ? activeSessions[activeSessions.length - 1] : null);
         } catch { /* corrupted cache — skip */ }
       }
-
       if (cachedSummary) {
         try { setTodaySummary(JSON.parse(cachedSummary)); } catch { /* corrupted cache */ }
       }
 
-      // Check network connectivity before attempting online query
       const netInfo = await NetInfo.fetch();
-
       if (!netInfo.isConnected) {
-        // Offline - use cached data only
         setIsOnline(false);
         return;
       }
 
-      // Online - try to fetch fresh data from Supabase
+      // Parallel Supabase queries — sessions + summary at once
       try {
-        // Load all sessions for today
-        const { data: sessionsData, error: sessionsError } = await supabase
-          .from("attendance_sessions")
-          .select("*")
-          .eq("user_id", uid)
-          .eq("work_date", today)
-          .order("clock_in_time", { ascending: true });
+        const [sessionsResult, summaryResult] = await Promise.all([
+          supabase
+            .from("attendance_sessions")
+            .select("*")
+            .eq("user_id", uid)
+            .eq("work_date", today)
+            .order("clock_in_time", { ascending: true }),
+          supabase
+            .from("attendance_summary")
+            .select("*")
+            .eq("user_id", uid)
+            .eq("work_date", today)
+            .single(),
+        ]);
+
+        const { data: sessionsData, error: sessionsError } = sessionsResult;
+        const { data: summaryData, error: summaryError } = summaryResult;
 
         if (sessionsError && sessionsError.code !== "PGRST116") {
           console.error("Error loading sessions:", sessionsError);
           setIsOnline(false);
         } else if (sessionsData) {
           setIsOnline(true);
-
-          // If there's an unsynced offline clock-in, merge it with server data
-          // so it isn't silently discarded by this server fetch.
-          const pendingClockInRaw = await AsyncStorage.getItem(`pending_clock_in_${uid}`);
           if (pendingClockInRaw) {
             try {
               const pendingSession: AttendanceSession = JSON.parse(pendingClockInRaw);
-              const mergedSessions = [...sessionsData, pendingSession];
-              setTodaySessions(mergedSessions);
+              setTodaySessions([...sessionsData, pendingSession]);
               setCurrentSession(pendingSession);
             } catch { /* corrupted pending entry — ignore */ }
           } else {
             setTodaySessions(sessionsData);
             const activeSessions = sessionsData.filter((s) => !s.clock_out_time);
             setCurrentSession(activeSessions.length > 0 ? activeSessions[activeSessions.length - 1] : null);
-            // Cache sessions only when there's no pending offline session
-            await AsyncStorage.setItem(
-              `attendance_sessions_${today}`,
-              JSON.stringify(sessionsData),
-            );
+            await AsyncStorage.setItem(`attendance_sessions_${today}`, JSON.stringify(sessionsData));
           }
         }
-
-        // Load summary
-        const { data: summaryData, error: summaryError } = await supabase
-          .from("attendance_summary")
-          .select("*")
-          .eq("user_id", uid)
-          .eq("work_date", today)
-          .single();
 
         if (summaryError && summaryError.code !== "PGRST116") {
           console.error("Error loading summary:", summaryError);
         } else if (summaryData) {
           setTodaySummary(summaryData);
-
-          // Cache summary
-          await AsyncStorage.setItem(
-            `attendance_summary_${today}`,
-            JSON.stringify(summaryData),
-          );
+          await AsyncStorage.setItem(`attendance_summary_${today}`, JSON.stringify(summaryData));
         }
       } catch (error) {
-        // Network error - stay with cached data
         console.log("Network error, using cached data:", error);
         setIsOnline(false);
       }
@@ -696,12 +669,9 @@ export default function ShiftHoursScreen() {
         );
         const gpsStarted = await startGPSTracking(parsedUserId, sessionId);
 
-        // Start auto clock-out monitoring at 5:30 PM
-        const autoClockOutTimer = startAutoClockOutMonitoring(userId);
-        setAutoClockOutInterval(autoClockOutTimer);
-        console.log(
-          "🕐 Auto clock-out monitoring started - will auto clock-out at 5:30 PM if forgotten",
-        );
+        // Schedule 5:30 PM clock-out reminder notification
+        await scheduleClockOutReminder();
+        console.log("🔔 Clock-out reminder scheduled for 5:30 PM");
 
         if (gpsStarted) {
           Alert.alert(
@@ -922,6 +892,7 @@ export default function ShiftHoursScreen() {
           setTodaySessions(updatedSessions);
           await AsyncStorage.setItem(`attendance_sessions_${today}`, JSON.stringify(updatedSessions));
 
+          await cancelClockOutReminder();
           await stopGPSTracking();
           Alert.alert(
             "Saved Offline",
@@ -964,6 +935,7 @@ export default function ShiftHoursScreen() {
           setTodaySessions(updatedSessions);
           await AsyncStorage.setItem(`attendance_sessions_${today}`, JSON.stringify(updatedSessions));
 
+          await cancelClockOutReminder();
           await stopGPSTracking();
           Alert.alert(
             "Saved Offline",
@@ -986,6 +958,7 @@ export default function ShiftHoursScreen() {
           );
 
           // Stop GPS tracking
+          await cancelClockOutReminder();
           await stopGPSTracking();
 
           // Update summary
@@ -1024,11 +997,9 @@ export default function ShiftHoursScreen() {
     // If there's a current active session, add its duration
     if (currentSession?.clock_in_time) {
       const parseTimestamp = (timeStr: string) => {
-        if (timeStr.includes("T") || timeStr.includes("Z")) {
-          return new Date(timeStr);
-        } else {
-          return new Date(timeStr.replace(" ", "T"));
-        }
+        const isoStr = timeStr.replace(' ', 'T');
+        const withTz = (isoStr.includes('+') || isoStr.includes('Z')) ? isoStr : isoStr + '+08:00';
+        return new Date(withTz);
       };
 
       const startTime = parseTimestamp(currentSession.clock_in_time);
@@ -1153,6 +1124,7 @@ export default function ShiftHoursScreen() {
               weekday: "long",
               month: "long",
               day: "numeric",
+              timeZone: 'Asia/Manila',
             })}
           </Text>
           <Text
@@ -1161,10 +1133,11 @@ export default function ShiftHoursScreen() {
             fontWeight="900"
             letterSpacing={1}
           >
-            {currentTime.toLocaleTimeString([], {
+            {currentTime.toLocaleTimeString("en-US", {
               hour: "numeric",
               minute: "2-digit",
               hour12: true,
+              timeZone: 'Asia/Manila',
             })}
           </Text>
         </YStack>
@@ -1329,16 +1302,17 @@ export default function ShiftHoursScreen() {
                       const timeStr = sessionToShow.clock_in_time;
                       let clockInDate;
 
-                      if (timeStr.includes('T') || timeStr.includes('Z')) {
-                        clockInDate = new Date(timeStr);
-                      } else {
-                        clockInDate = new Date(timeStr.replace(' ', 'T'));
+                      {
+                        const isoStr = timeStr.replace(' ', 'T');
+                        const withTz = (isoStr.includes('+') || isoStr.includes('Z')) ? isoStr : isoStr + '+08:00';
+                        clockInDate = new Date(withTz);
                       }
 
                       return clockInDate.toLocaleTimeString("en-US", {
                         hour: "numeric",
                         minute: "2-digit",
                         hour12: true,
+                        timeZone: 'Asia/Manila',
                       });
                     })()}
                   </Text>
@@ -1365,16 +1339,17 @@ export default function ShiftHoursScreen() {
                         const timeStr = todaySummary.last_clock_out;
                         let clockOutDate;
 
-                        if (timeStr.includes('T') || timeStr.includes('Z')) {
-                          clockOutDate = new Date(timeStr);
-                        } else {
-                          clockOutDate = new Date(timeStr.replace(' ', 'T'));
+                        {
+                          const isoStr = timeStr.replace(' ', 'T');
+                          const withTz = (isoStr.includes('+') || isoStr.includes('Z')) ? isoStr : isoStr + '+08:00';
+                          clockOutDate = new Date(withTz);
                         }
 
                         return clockOutDate.toLocaleTimeString("en-US", {
                           hour: "numeric",
                           minute: "2-digit",
                           hour12: true,
+                          timeZone: 'Asia/Manila',
                         });
                       })()}
                     </Text>

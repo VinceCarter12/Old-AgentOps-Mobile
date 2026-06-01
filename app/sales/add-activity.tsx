@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   ScrollView,
   Alert,
@@ -48,6 +48,7 @@ export default function AddActivityScreen() {
 
   // UI State
   const [loading, setLoading] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showStartTimePicker, setShowStartTimePicker] = useState(false);
   const [showEndTimePicker, setShowEndTimePicker] = useState(false);
@@ -171,6 +172,8 @@ export default function AddActivityScreen() {
       return;
     }
 
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -210,6 +213,7 @@ export default function AddActivityScreen() {
       console.error('Error submitting activity:', error);
       Alert.alert('Error', error.message || 'Failed to submit activity');
     } finally {
+      isSubmittingRef.current = false;
       setLoading(false);
     }
   };

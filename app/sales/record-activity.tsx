@@ -13,7 +13,7 @@ import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Dimensions,
@@ -76,6 +76,8 @@ export default function RecordActivityScreen() {
 
   const [loading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [showActivityPicker, setShowActivityPicker] = useState(false);
   const [showStorePicker, setShowStorePicker] = useState(false);
 
@@ -141,6 +143,7 @@ export default function RecordActivityScreen() {
         .single();
 
       if (!userData) return;
+      setCurrentUserId(userData.id);
 
       const { data: stores } = await supabase
         .from("surveys")
@@ -297,22 +300,12 @@ export default function RecordActivityScreen() {
       return;
     }
 
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setSubmitting(true);
 
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) throw new Error("Not authenticated");
-
-      // Get user ID
-      const { data: userData } = await supabase
-        .from("users")
-        .select("id")
-        .eq("email", session.user.email)
-        .single();
-
-      if (!userData) throw new Error("User not found");
+      if (!currentUserId) throw new Error("User not found");
 
       // Upload proof image
       const proofImageUrl = await uploadImage(proofImage);
@@ -330,7 +323,7 @@ export default function RecordActivityScreen() {
 
       // Create activity record
       const { error } = await supabase.from("sales_activities").insert({
-        sales_agent_id: userData.id,
+        sales_agent_id: currentUserId,
         survey_id: selectedStore ? parseInt(selectedStore.id) : null,
         activity_type: activityType,
         proof_image_url: proofImageUrl,
@@ -356,6 +349,7 @@ export default function RecordActivityScreen() {
       console.error("Error submitting activity:", error);
       Alert.alert("Error", error.message || "Failed to record activity");
     } finally {
+      isSubmittingRef.current = false;
       setSubmitting(false);
     }
   };
