@@ -41,3 +41,18 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Notes / Vault folders
+.claude/
+.idea/
+.obsidian/
+.playwright-mcp/
+.fallow/
+00-Inbox/
+01-Planning/
+02-DevLog/
+03-Architecture/
+04-Tasks/
+05-Resources/
+06-Archive/
+CLAUDE.md
